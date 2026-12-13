@@ -1,13 +1,21 @@
 # Bernice Cetak & Scan
 
-Aplikasi Windows yang menggabungkan dua alat toko Bernice Stationery & Photocopy:
+Aplikasi Windows untuk toko Bernice Stationery & Photocopy. Saat dibuka, aplikasi menampilkan **Beranda** untuk memilih layanan.
+Setiap layanan punya tab sendiri di bagian atas:
 
-- **Cetak Foto**: pas foto, cetak foto, polaroid
-- **Scan Dokumen**: foto dokumen/KTP jadi hasil scan (PDF/JPG)
+| Tab | Isi |
+|---|---|
+| **Pas Foto** | Template pas foto 2×3, 3×4, 4×6 di kertas 4R/A4/F4, dan **ganti warna latar** (merah, biru, putih, atau warna lain) |
+| **Polaroid** | Template polaroid Instax Mini/Square/Wide dengan bingkai dan tulisan |
+| **Cetak Foto** | Foto 2R sampai 8R, disusun hemat kertas |
+| **Scan Dokumen** | Foto dokumen/KTP dari HP jadi hasil scan (PDF/JPG) |
+| **Edit PDF** | Gabung, pisah, atur halaman (urutkan/putar/hapus), kompres, gambar ke PDF, PDF ke JPG, nomor halaman, tanda air, serta teks & tanda tangan |
+
+Semua berjalan tanpa internet, termasuk pemisah latar pas foto (model MediaPipe dibawa di dalam aplikasi).
 
 ## Memasang
 
-Jalankan `Bernice-Cetak-Scan-Setup-1.0.0.exe` (hasil `npm run dist`, ada di folder `dist`). Installer membuat shortcut di Desktop dan Start Menu.
+Jalankan `Bernice-Cetak-Scan-Setup-1.1.0.exe` (hasil `npm run dist`, ada di folder `dist`). Installer membuat shortcut di Desktop dan Start Menu.
 File installer tidak disimpan di repo ini karena ukurannya di atas batas 100 MB GitHub. Untuk membagikannya, unggah lewat GitHub Releases.
 Windows mungkin menampilkan peringatan "Windows melindungi PC Anda" karena aplikasi belum ditandatangani.
 Klik **Info selengkapnya**, lalu **Tetap jalankan**.
@@ -16,34 +24,52 @@ Klik **Info selengkapnya**, lalu **Tetap jalankan**.
 
 | Tombol | Fungsi |
 |---|---|
-| Tombol di header (Cetak Foto / Scan Dokumen), `Ctrl+1` / `Ctrl+2`, `Ctrl+Tab` | Pindah alat. Pekerjaan di alat lain tetap tersimpan. |
+| Tab di atas, `Ctrl+1` … `Ctrl+5`, `Ctrl+Tab` | Pindah layanan. Pekerjaan di layanan lain tetap tersimpan. |
+| Logo Bernice / `Alt+Home` | Kembali ke Beranda. |
 | Simpan PDF / Simpan JPG | File langsung tersimpan di folder **Downloads\Bernice**. Tidak pernah menimpa file lama. |
-| Cetak | Membuka dialog cetak Windows. Pilih ukuran kertas yang sama dengan di aplikasi. |
+| Cetak | Membuka panel cetak aplikasi (lihat di bawah). |
 | Menu **Berkas > Ganti folder simpan…** | Mengganti folder hasil. |
-| `Ctrl+Shift+O` | Membuka folder hasil. |
+| `Ctrl+Shift+O` / tombol **Folder hasil** | Membuka folder hasil. |
 
-Aplikasi tidak butuh internet. Font sudah dibawa di dalam aplikasi.
+### Mencetak di kertas yang benar
 
-## Mengganti alat dengan versi HTML baru
+Panel cetak mengirim **ukuran kertas** yang dipilih di aplikasi (misalnya 4R atau A4) langsung ke printer, dan memeriksa
+apakah driver printer punya ukuran itu:
 
-1. Timpa `app/tools/cetak-foto.html` atau `app/tools/scan-dokumen.html` dengan file baru (nama file harus tetap sama).
-2. Naikkan `version` di `package.json` (misalnya 1.0.1).
-3. Buat installer baru:
+- ✓ hijau: printer punya ukuran kertasnya. Pasang kertas itu di printer.
+- ⚠ kuning: driver printer tidak punya ukuran itu. Tambahkan ukuran kustom di pengaturan printer, atau ganti ukuran kertas di aplikasi.
+  Kalau diteruskan, Windows memakai kertas bawaan printer dan hasil bisa bergeser.
+
+**Jenis kertas** (HVS atau kertas foto glossy) dan **kualitas cetak** tidak bisa dikirim oleh aplikasi mana pun lewat Windows. Keduanya diatur di
+driver printer. Klik **Buka pengaturan printer…** di panel cetak, pilih jenis kertas, lalu simpan; pilihan itu dipakai untuk cetakan berikutnya.
+Aplikasi mengingat printer terakhir untuk tiap layanan. Tips: pasang printer yang sama dua kali di Windows (misalnya "Epson - Foto" dengan
+Photo Paper + kualitas tinggi, dan "Epson - HVS" dengan Plain Paper). Setelah itu Pas Foto dan Polaroid otomatis memakai printer "Foto", dan Scan Dokumen
+memakai printer "HVS".
+
+Tombol **Pakai dialog Windows** membuka jendela cetak bawaan Windows kalau perlu pengaturan lain.
+
+## Membuat installer
 
 ```powershell
 npm install
 npm run dist
 ```
 
-Hasilnya ada di folder `dist`. Kalau build gagal dengan pesan `could not open file ... .nsh`, pindahkan folder proyek ke alamat
-yang lebih pendek (misalnya `C:\bernice-app`), karena NSIS tidak bisa membaca path yang terlalu panjang.
+`npm install` juga menyalin pustaka pdf.js, pdf-lib dan MediaPipe ke `app/vendor`, lalu mengunduh model pemisah latar sekali
+(butuh internet saat build saja). Hasilnya ada di folder `dist`. Kalau build gagal dengan pesan `could not open file ... .nsh`, pindahkan
+folder proyek ke alamat yang lebih pendek (misalnya `C:\bernice-app`), karena NSIS tidak bisa membaca path yang terlalu panjang.
 
 Untuk mencoba tanpa membuat installer: `npm start`.
 
 ## Isi proyek
 
-- `main.js`: jendela aplikasi, menu, penyimpanan file, cetak
-- `preload.js`: tombol pindah alat dan pemberitahuan "file tersimpan" yang ditambahkan ke halaman
-- `app/tools/`: dua file HTML asli (tidak diubah)
+- `main.js`: jendela, tab layanan, menu, penyimpanan file, cetak (ukuran kertas, printer, pengaturan printer)
+- `preload.js`: panel cetak dan pemberitahuan "file tersimpan" yang ditambahkan ke halaman
+- `app/shell.html`: bilah tab di atas
+- `app/home.html`: Beranda
+- `app/tools/cetak-foto.html`: Pas Foto, Polaroid, Cetak Foto (satu file, mode dipilih lewat `?mode=pas|pol|foto`)
+- `app/tools/scan-dokumen.html`: Scan Dokumen
+- `app/tools/pdf.html`: Edit PDF
 - `app/fonts/`: salinan lokal font Google
+- `build/vendor.js`: menyalin pustaka ke `app/vendor` (`npm run vendor`)
 - `build/make-icon.js`: membuat ikon dari logo (`npm run icon`)

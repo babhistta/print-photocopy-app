@@ -1,8 +1,8 @@
 {
   "name": "bernice-cetak-scan",
   "productName": "Bernice Cetak & Scan",
-  "version": "1.0.0",
-  "description": "Aplikasi toko Bernice Stationery & Photocopy: Cetak Foto dan Scan Dokumen",
+  "version": "1.1.0",
+  "description": "Aplikasi toko Bernice Stationery & Photocopy: pas foto, polaroid, cetak foto, scan dokumen, dan edit PDF",
   "main": "main.js",
   "author": "Bernice Stationery & Photocopy",
   "private": true,
@@ -10,7 +10,9 @@
     "start": "electron .",
     "icon": "electron build/make-icon.js",
     "dist": "electron-builder --win nsis",
-    "dist:portable": "electron-builder --win portable"
+    "dist:portable": "electron-builder --win portable",
+    "vendor": "node build/vendor.js",
+    "postinstall": "node build/vendor.js"
   },
   "build": {
     "appId": "id.bernice.cetakscan",
@@ -49,7 +51,10 @@
   "devDependencies": {
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/schibsted-grotesk": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
   }
 }

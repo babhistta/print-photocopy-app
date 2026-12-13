@@ -106,6 +106,17 @@ aside h2{margin:0 0 10px;font-size:17px;font-weight:700;color:var(--ink)}
 .ck{display:flex;gap:8px;align-items:center;font-size:14px;min-height:40px;cursor:pointer}
 .ck input{width:18px;height:18px;accent-color:var(--ac);flex:none}
 .line{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.bgx{margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
+.bgh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;margin-bottom:8px}
+.bgh span{font-size:13px;color:var(--mut);text-align:end}
+#bgSw{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#bgSw button{width:40px;padding:0;border:2px solid var(--ln);border-radius:50%}
+#bgSw button.asli{width:auto;border-radius:8px;padding:0 12px;font-size:14px;border-width:1px}
+#bgSw button[aria-pressed=true]{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+#bgSw input[type=color]{width:44px;height:40px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);padding:2px}
+#bgSw button:disabled,#bgSw input:disabled{opacity:.45}
+.bgn{text-align:start;margin-top:6px}
+#bgBox .test{margin-top:6px}
 </style>
   <section id="edBox">
     <h2 id="edT">2. Atur foto</h2>
@@ -116,6 +127,13 @@ aside h2{margin:0 0 10px;font-size:17px;font-weight:700;color:var(--ink)}
     <div class="sl"><label for="ct">Kontras</label><input type="range" id="ct" min="50" max="150" value="100"><output id="ctO">100</output></div>
     <div class="sl"><label for="sa">Saturasi</label><input type="range" id="sa" min="0" max="200" value="100"><output id="saO">100</output></div>
     <div class="line"><label class="ck"><input type="checkbox" id="gy"> Hitam putih</label><button type="button" id="rst">Atur ulang</button></div>
+    <div class="bgx" id="bgBox" hidden>
+      <div class="bgh"><b>Warna latar</b><span id="bgSt" role="status"></span></div>
+      <div class="sw" id="bgSw"></div>
+      <div class="sl" id="bgTl"><label for="bgT">Batas tepi</label><input type="range" id="bgT" min="0" max="100" value="50"><output id="bgTO">50</output></div>
+      <p class="note bgn" id="bgN"></p>
+      <button type="button" class="test" id="bgAll">Terapkan warna ini ke semua foto</button>
+    </div>
   </section>
 
 <style>
@@ -175,7 +193,7 @@ aside h2{margin:0 0 10px;font-size:17px;font-weight:700;color:var(--ink)}
       <li><b>Margin setipis mungkin:</b> tekan "Cetak tes margin printer" sekali untuk tiap ukuran kertas. Angka terkecil yang garisnya tercetak utuh di keempat sisi adalah margin minimal printer, isi angka itu di Margin tepi. Pakai 0 mm hanya kalau mode tanpa tepi (borderless) di driver printer aktif.</li>
       <li>Garis jalur potong dibuat sampai tepi kertas, jadi mudah diluruskan di pemotong kertas. Garis hanya terlihat di sela foto dan di margin, tidak menimpa foto.</li>
       <li>Sebelum memakai kertas foto, coba cetak sekali di HVS lalu ukur dengan penggaris. Foto 3×4 harus tepat 30 × 40 mm.</li>
-      <li>Ganti warna latar pas foto (merah atau biru) belum bisa di sini. Rapikan dulu di aplikasi edit foto, lalu unggah hasilnya.</li>
+      <li><b>Ganti warna latar pas foto:</b> pilih Merah, Biru, atau Putih di bagian Atur foto. Hasil paling rapi kalau foto aslinya berlatar polos. Kalau di pinggir rambut masih ada sisa latar lama, geser <b>Batas tepi</b> ke kanan; kalau rambut ikut terpotong, geser ke kiri.</li>
     </ol>
   </details>
 </aside>
@@ -242,14 +260,17 @@ const FRAMES=[['#ffffff','Putih'],['#f3ead8','Krem'],['#1c1c1c','Hitam'],['#f4c6
 const PRESETS=[['3×4 isi 6',[['3x4',6]]],['2×3 isi 8',[['2x3',8]]],['3×4 (4) + 2×3 (4)',[['3x4',4],['2x3',4]]],['4×6 isi 4',[['4x6',4]]]];
 const MODES={pas:'Pesanan pas foto',foto:'Pesanan cetak foto',pol:'Pesanan polaroid'};
 
+const LOCK=(m=>['pas','foto','pol'].includes(m)?m:null)(new URLSearchParams(location.search).get('mode'));
+const SKEY=LOCK?'bernice-cetak-'+LOCK:'bernice-cetak';
 let st={mode:'pas',cfg:{pas:{paper:'4R',or:'a',mg:3,gp:2},foto:{paper:'A4',or:'a',mg:3,gp:2},pol:{paper:'A4',or:'a',mg:3,gp:0}},fit:'cover',defSize:'4R',pol:'mini',frame:'#ffffff',capOn:true,lines:true,outline:true,test:false};
-try{const s=JSON.parse(localStorage.getItem('bernice-cetak')||'null');if(s){for(const k of ['mode','fit','defSize','pol','frame','capOn','lines','outline'])if(s[k]!==undefined)st[k]=s[k];if(s.cfg)for(const m in st.cfg)Object.assign(st.cfg[m],s.cfg[m]||{})}}catch(e){}
-const save=()=>{try{const {test,...o}=st;localStorage.setItem('bernice-cetak',JSON.stringify(o))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem('bernice-cetak')||'null');if(s){for(const k of ['mode','fit','defSize','pol','frame','capOn','lines','outline'])if(s[k]!==undefined)st[k]=s[k];if(s.cfg)for(const m in st.cfg)Object.assign(st.cfg[m],s.cfg[m]||{})}}catch(e){}
+if(LOCK){st.mode=LOCK;$('tabs').style.display='none';document.querySelector('.top h1').textContent={pas:'Pas Foto',foto:'Cetak Foto',pol:'Polaroid'}[LOCK];document.title=document.querySelector('.top h1').textContent+' | Bernice'}
+const save=()=>{try{const {test,...o}=st;localStorage.setItem(SKEY,JSON.stringify(o))}catch(e){}};
 
 let photos=[],rows=[],active=null,lay=null,placed=[],nid=1;
 const ph=id=>photos.find(p=>p.id===id);
 const cfg=()=>st.cfg[st.mode];
-const mkPhoto=o=>Object.assign({zoom:1,cx:.5,cy:.5,br:100,ct:100,sa:100,gy:false,fs:st.defSize,fq:1,pq:1,cap:'',iw:1,ih:1,img:null},o);
+const mkPhoto=o=>Object.assign({bg:null,bgT:50,orig:null,mask:null,zoom:1,cx:.5,cy:.5,br:100,ct:100,sa:100,gy:false,fs:st.defSize,fq:1,pq:1,cap:'',iw:1,ih:1,img:null},o);
 const loadImg=p=>new Promise(res=>{const im=new Image();im.onload=()=>{p.img=im;p.iw=im.naturalWidth||1;p.ih=im.naturalHeight||1;res(p)};im.onerror=()=>res(null);im.src=p.url});
 const pasDims=r=>r.s==='custom'?[+r.w||30,+r.h||40]:PAS[r.s].slice(0,2);
 const pasLabel=r=>r.s==='custom'?`${+r.w||30}×${+r.h||40} mm`:PAS[r.s][2].replace(/ \(.*/,'');
@@ -370,6 +391,7 @@ function renderEditor(){
   $('gd').hidden=st.mode!=='pas';
   const lock=fitMode()==='contain';$('zm').disabled=lock;crop.classList.toggle('lock',lock);
   $('cropHint').textContent=lock?'Mode Utuh: foto dicetak utuh tanpa dipotong, sisa tepinya putih.':st.mode==='pas'?'Seret untuk menggeser, gulir mouse untuk zoom. Garis oval membantu posisi wajah.':'Seret untuk menggeser, gulir mouse untuk zoom.';
+  renderBg(p);
   refreshEditor();
 }
 function refreshEditor(){
@@ -431,7 +453,7 @@ $('sum').addEventListener('click',e=>{if(e.target.closest('[data-a=exitTest]')){
 $('phs').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.ph').dataset.id,p=ph(id),a=b.dataset.a;
   if(a==='sel'){active=id;renderPhotos();renderMode();renderEditor();return}
-  if(a==='del'){URL.revokeObjectURL(p.url);photos=photos.filter(x=>x!==p);rows=rows.filter(r=>r.pid!==id);if(active===id)active=photos[0]?.id}
+  if(a==='del'){URL.revokeObjectURL(p.url);if(p.orig&&p.orig.url!==p.url)URL.revokeObjectURL(p.orig.url);photos=photos.filter(x=>x!==p);rows=rows.filter(r=>r.pid!==id);if(active===id)active=photos[0]?.id}
   if(a==='addrow'){rows.push({pid:id,s:'3x4',q:4,w:30,h:40});active=id}
   if(a==='inc'||a==='dec'){const f=b.dataset.f;p[f]=Math.max(0,(+p[f]||0)+(a==='inc'?1:-1))}
   renderPhotos();renderMode();render();
@@ -553,6 +575,88 @@ $('pdf').addEventListener('click',e=>{if(!lay||!lay.pages.length||st.test)return
   for(const c of cs)pages.push({w:lay.W,h:lay.H,pw:c.width,ph:c.height,jpg:new Uint8Array(await (await toBlob(c,'image/jpeg',.95)).arrayBuffer())});
   dl(makePDF(pages),fname()+'.pdf');
 })});
+
+
+/* ---------- ganti warna latar pas foto ---------- */
+const BGS=[['#d61f26','Merah'],['#1b5fbf','Biru'],['#ffffff','Putih']];
+let segP=null,bgBusy=false,bgTm=0;
+function getSeg(){
+  if(!segP)segP=(async()=>{
+    const v=await import('../vendor/mediapipe/vision_bundle.mjs');
+    const files=await v.FilesetResolver.forVisionTasks(new URL('../vendor/mediapipe/wasm',location.href).href);
+    return v.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:new URL('../vendor/mediapipe/selfie_multiclass.tflite',location.href).href,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:false,outputConfidenceMasks:true});
+  })().catch(e=>{segP=null;throw e});
+  return segP;
+}
+// Peluang "bukan latar" per piksel, dari model (rambut, wajah, badan, baju dihitung sebagai orang).
+async function bgMask(p){
+  if(p.mask)return p.mask;
+  const sg=await getSeg(),src=p.orig.img,k=Math.min(1,1024/Math.max(src.naturalWidth,src.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.naturalWidth*k));c.height=Math.max(1,Math.round(src.naturalHeight*k));
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  const r=sg.segment(c),m=r.confidenceMasks[0],bg=m.getAsFloat32Array(),w=m.width,h=m.height,a=new Uint8ClampedArray(w*h*4);
+  // Hanya bagian orang yang terbesar yang dipakai; bercak lepas (benda di latar yang dikira orang) dibuang.
+  const fg=new Float32Array(w*h);for(let i=0;i<w*h;i++)fg[i]=1-bg[i];
+  const lab=new Int32Array(w*h),q=new Int32Array(w*h);let best=0,bestN=0,id=0;
+  for(let s=0;s<w*h;s++){if(lab[s]||fg[s]<.35)continue;id++;let qh=0,qt=0,n=0;q[qt++]=s;lab[s]=id;
+    while(qh<qt){const i=q[qh++];n++;const x0=i%w,y0=(i-x0)/w;
+      for(const j of [x0>0?i-1:-1,x0<w-1?i+1:-1,y0>0?i-w:-1,y0<h-1?i+w:-1])if(j>=0&&!lab[j]&&fg[j]>=.35){lab[j]=id;q[qt++]=j}}
+    if(n>bestN){bestN=n;best=id}}
+  if(best)for(let i=0;i<w*h;i++)if(lab[i]&&lab[i]!==best)fg[i]=0;
+  for(let i=0;i<w*h;i++){const v=Math.round(fg[i]*255);a[i*4]=a[i*4+1]=a[i*4+2]=v;a[i*4+3]=255}
+  r.confidenceMasks.forEach(x=>x.close());if(r.close)r.close();
+  const mc=document.createElement('canvas');mc.width=w;mc.height=h;mc.getContext('2d').putImageData(new ImageData(a,w,h),0,0);
+  return p.mask=mc;
+}
+async function paintBg(p){
+  const src=p.orig.img,K=Math.min(1,2400/Math.max(src.naturalWidth,src.naturalHeight)),W=Math.round(src.naturalWidth*K),H=Math.round(src.naturalHeight*K);
+  const mask=await bgMask(p),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+  x.drawImage(mask,0,0,W,H);const A=x.getImageData(0,0,W,H).data;
+  x.clearRect(0,0,W,H);x.drawImage(src,0,0,W,H);const im=x.getImageData(0,0,W,H),D=im.data;
+  const n=parseInt(p.bg.slice(1),16),N=[n>>16,(n>>8)&255,n&255];
+  const ctr=.3+.4*(p.bgT/100),sf=.12,lo=ctr-sf,hi=ctr+sf;
+  // warna latar lama (rata-rata piksel yang pasti latar), untuk membersihkan pinggiran rambut
+  let sr=0,sgc=0,sb=0,cnt=0;for(let i=0;i<A.length;i+=16)if(A[i]<20){sr+=D[i];sgc+=D[i+1];sb+=D[i+2];cnt++}
+  const B=cnt?[sr/cnt,sgc/cnt,sb/cnt]:N;
+  for(let i=0;i<D.length;i+=4){
+    let a=(A[i]/255-lo)/(hi-lo);a=a<=0?0:a>=1?1:a*a*(3-2*a);
+    if(a>=.995)continue;
+    if(a<=.005){D[i]=N[0];D[i+1]=N[1];D[i+2]=N[2];continue}
+    const t=1-a;D[i]=D[i]+t*(N[0]-B[0]);D[i+1]=D[i+1]+t*(N[1]-B[1]);D[i+2]=D[i+2]+t*(N[2]-B[2]);
+  }
+  x.putImageData(im,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95)),url=URL.createObjectURL(blob);
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  if(p.url!==p.orig.url)URL.revokeObjectURL(p.url);
+  p.url=url;p.img=img;
+}
+async function setBg(p,color){
+  if(!p.orig)p.orig={url:p.url,img:p.img};
+  p.bg=color;
+  if(!color){if(p.url!==p.orig.url)URL.revokeObjectURL(p.url);p.url=p.orig.url;p.img=p.orig.img;return}
+  await paintBg(p);
+}
+async function runBg(list,color){
+  if(bgBusy)return;bgBusy=true;renderBg(ph(active));
+  try{for(const [i,p] of list.entries()){$('bgSt').textContent=list.length>1?`Memproses foto ${i+1} dari ${list.length}…`:(p.mask||!color?'Memproses…':'Memisahkan orang dari latar…');await setBg(p,color)}$('bgSt').textContent=''}
+  catch(e){console.error(e);$('bgSt').textContent='Gagal memproses foto. '+(e&&e.message?e.message:'')}
+  finally{bgBusy=false;renderPhotos();render()}
+}
+function renderBg(p){
+  const box=$('bgBox');box.hidden=st.mode!=='pas'||!p;if(box.hidden)return;
+  const cur=p.bg,custom=cur&&!BGS.some(b=>b[0]===cur);
+  $('bgSw').innerHTML=`<button type="button" class="asli" data-bg="" aria-pressed="${!cur}">Asli</button>`+BGS.map(([c,n])=>`<button type="button" data-bg="${c}" style="background:${c}" title="${n}" aria-label="${n}" aria-pressed="${cur===c}"></button>`).join('')+`<input type="color" id="bgC" value="${cur||'#d61f26'}" title="Warna lain" aria-label="Warna latar lain"${custom?' style="box-shadow:0 0 0 2px var(--ac)"':''}>`;
+  for(const el of $('bgSw').querySelectorAll('button,input'))el.disabled=bgBusy;
+  $('bgTl').style.display=cur?'':'none';$('bgT').value=p.bgT;$('bgTO').textContent=p.bgT;$('bgT').disabled=bgBusy;
+  $('bgN').textContent=cur?'Periksa pinggir rambut dan bahu. Geser Batas tepi kalau masih ada sisa latar lama atau rambut ikut terpotong.':'Latar diganti otomatis. Hasil paling rapi kalau foto aslinya berlatar polos.';
+  $('bgAll').hidden=photos.length<2||!cur;$('bgAll').disabled=bgBusy;
+}
+$('bgSw').addEventListener('click',e=>{const b=e.target.closest('[data-bg]');const p=ph(active);if(!b||!p||bgBusy)return;runBg([p],b.dataset.bg||null)});
+$('bgSw').addEventListener('change',e=>{if(e.target.id!=='bgC')return;const p=ph(active);if(p&&!bgBusy)runBg([p],e.target.value)});
+$('bgT').addEventListener('input',e=>{const p=ph(active);if(!p)return;p.bgT=+e.target.value;$('bgTO').textContent=p.bgT;clearTimeout(bgTm);if(p.bg)bgTm=setTimeout(()=>runBg([p],p.bg),180)});
+$('bgAll').addEventListener('click',()=>{const p=ph(active);if(!p||!p.bg)return;photos.forEach(q=>{if(q!==p)q.bgT=p.bgT});runBg(photos,p.bg)});
+window.bnHasWork=()=>photos.length>0;
 
 const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('.top').offsetHeight+'px');setHH();
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{setHH();render()},120)});

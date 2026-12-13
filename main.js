@@ -1,79 +1,157 @@
-'use strict';
-const { app, BaseWindow, WebContentsView, Menu, session, shell, dialog, ipcMain, screen, protocol, net } = require('electron');
-const path = require('path');
-const fs = require('fs');
+"use strict";
+const {
+  app,
+  BaseWindow,
+  WebContentsView,
+  Menu,
+  session,
+  shell,
+  dialog,
+  ipcMain,
+  screen,
+  protocol,
+  net,
+} = require("electron");
+const path = require("path");
+const fs = require("fs");
+const { execFile, spawn } = require("child_process");
 
-// Dua alat yang dibungkus. File HTML-nya ada di app/tools dan bisa diganti versi baru kapan saja.
-const TOOLS = {
-  foto: { title: 'Cetak Foto', file: 'cetak-foto.html', key: 'CmdOrCtrl+1' },
-  scan: { title: 'Scan Dokumen', file: 'scan-dokumen.html', key: 'CmdOrCtrl+2' },
+// Halaman aplikasi dibuka lewat app://bernice/... supaya modul, wasm, dan model bisa dimuat (tidak bisa lewat file://).
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
+  },
+]);
+
+const APP_NAME = "Bernice Cetak & Scan";
+const APP_DIR = path.join(__dirname, "app");
+const FONT_DIR = path.join(APP_DIR, "fonts");
+const BASE = "app://bernice/";
+const BAR_H = 56;
+
+// Urutan tab di bagian atas jendela.
+const TABS = [
+  { id: "home", title: "Beranda", url: "home.html", key: "Alt+Home" },
+  { id: "pas", title: "Pas Foto", url: "tools/cetak-foto.html?mode=pas", key: "CmdOrCtrl+1" },
+  { id: "pol", title: "Polaroid", url: "tools/cetak-foto.html?mode=pol", key: "CmdOrCtrl+2" },
+  { id: "foto", title: "Cetak Foto", url: "tools/cetak-foto.html?mode=foto", key: "CmdOrCtrl+3" },
+  { id: "scan", title: "Scan Dokumen", url: "tools/scan-dokumen.html", key: "CmdOrCtrl+4" },
+  { id: "pdf", title: "Edit PDF", url: "tools/pdf.html", key: "CmdOrCtrl+5" },
+];
+const TAB = Object.fromEntries(TABS.map((t) => [t.id, t]));
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".pfb": "application/octet-stream",
+  ".bcmap": "application/octet-stream",
+  ".icc": "application/octet-stream",
+  ".tflite": "application/octet-stream",
 };
-const APP_NAME = 'Bernice Cetak & Scan';
-const FONT_DIR = path.join(__dirname, 'app', 'fonts');
 
 /* ---------- pengaturan yang diingat ---------- */
-const settingsFile = () => path.join(app.getPath('userData'), 'pengaturan.json');
+if (process.env.BN_USERDATA) app.setPath("userData", process.env.BN_USERDATA); // untuk pengujian
+const settingsFile = () => path.join(app.getPath("userData"), "pengaturan.json");
 let settings = {};
 function loadSettings() {
-  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { settings = {}; }
-  if (!settings.saveDir) settings.saveDir = path.join(app.getPath('downloads'), 'Bernice');
-  if (!TOOLS[settings.view]) settings.view = 'foto';
+  try {
+    settings = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+  } catch {
+    settings = {};
+  }
+  if (!settings.saveDir) settings.saveDir = path.join(app.getPath("downloads"), "Bernice");
+  if (!TAB[settings.view]) settings.view = "home";
+  if (!settings.print) settings.print = {};
 }
 function saveSettings() {
-  try { fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch {}
+  try {
+    fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+  } catch {}
 }
 
-// Untuk pengujian: data aplikasi bisa dipindah ke folder lain.
-if (process.env.BN_USERDATA) app.setPath('userData', process.env.BN_USERDATA);
-
-/* ---------- satu aplikasi saja yang boleh jalan ---------- */
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
+let bar = null;
 const views = {};
 let current = null;
 
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
-  for (const v of Object.values(views)) v.setBounds({ x: 0, y: 0, width, height });
+  if (bar) bar.setBounds({ x: 0, y: 0, width, height: BAR_H });
+  for (const v of Object.values(views)) v.setBounds({ x: 0, y: BAR_H, width, height: Math.max(0, height - BAR_H) });
 }
 
-function show(name) {
-  if (!views[name] || !win) return;
-  current = name;
-  for (const [k, v] of Object.entries(views)) v.setVisible(k === name);
-  views[name].webContents.focus();
-  win.setTitle(`${TOOLS[name].title} - ${APP_NAME}`);
-  settings.view = name;
-  saveSettings();
-  for (const v of Object.values(views)) v.webContents.send('bn:active', name);
+const webPrefs = () => ({
+  preload: path.join(__dirname, "preload.js"),
+  contextIsolation: true,
+  sandbox: true,
+  spellcheck: false,
+  backgroundThrottling: false,
+});
+
+function guard(wc) {
+  // Tautan ke luar dibuka di browser biasa; halaman aplikasi tidak boleh pindah ke situs lain.
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  wc.on("will-navigate", (e, url) => {
+    if (!url.startsWith(BASE)) {
+      e.preventDefault();
+      if (/^https?:/i.test(url)) shell.openExternal(url);
+    }
+  });
+  wc.on("page-title-updated", (e) => e.preventDefault());
+  wc.on("before-input-event", (e, input) => {
+    // Ctrl+Tab / Ctrl+Shift+Tab untuk pindah tab
+    if (input.type === "keyDown" && input.control && input.key === "Tab") {
+      e.preventDefault();
+      const i = TABS.findIndex((t) => t.id === current);
+      show(TABS[(i + (input.shift ? TABS.length - 1 : 1)) % TABS.length].id);
+    }
+  });
 }
 
-function makeView(name) {
-  const v = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      sandbox: true,
-      spellcheck: false,
-      backgroundThrottling: false,
-    },
-  });
-  v.setBackgroundColor('#eef2f1');
-  const wc = v.webContents;
-  wc.loadFile(path.join(__dirname, 'app', 'tools', TOOLS[name].file), { query: { view: name } });
-  // Tautan ke luar dibuka di browser biasa, halaman alat tidak boleh pindah ke situs lain.
-  wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  wc.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
-  wc.on('page-title-updated', (e) => e.preventDefault());
-  wc.on('before-input-event', (e, input) => {
-    // Ctrl+Tab untuk pindah alat
-    if (input.type === 'keyDown' && input.control && input.key === 'Tab') { e.preventDefault(); show(name === 'foto' ? 'scan' : 'foto'); }
-  });
+function ensureView(id) {
+  if (views[id]) return views[id];
+  const v = new WebContentsView({ webPreferences: webPrefs() });
+  v.setBackgroundColor("#0000");
+  guard(v.webContents);
+  v.webContents.loadURL(BASE + TAB[id].url);
+  v.setVisible(false);
   win.contentView.addChildView(v);
-  views[name] = v;
+  views[id] = v;
+  layout();
   return v;
+}
+
+const viewIdOf = (wc) => Object.keys(views).find((k) => views[k].webContents === wc);
+
+function sendTabs() {
+  if (bar) bar.webContents.send("bn:tabs", { active: current, opened: Object.keys(views) });
+}
+
+function show(id) {
+  if (!TAB[id] || !win) return;
+  ensureView(id);
+  current = id;
+  for (const [k, v] of Object.entries(views)) v.setVisible(k === id);
+  views[id].webContents.focus();
+  win.setTitle(id === "home" ? APP_NAME : `${TAB[id].title} - ${APP_NAME}`);
+  settings.view = id;
+  saveSettings();
+  sendTabs();
 }
 
 function createWindow() {
@@ -84,74 +162,96 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 640,
     title: APP_NAME,
-    icon: path.join(__dirname, 'app', 'icon.png'),
-    backgroundColor: '#eef2f1',
+    icon: path.join(APP_DIR, "icon.png"),
+    backgroundColor: "#eef2f1",
     autoHideMenuBar: false,
   });
   if (settings.maximized !== false) win.maximize();
 
-  makeView('foto');
-  makeView('scan');
+  bar = new WebContentsView({ webPreferences: webPrefs() });
+  bar.setBackgroundColor("#ffffff");
+  guard(bar.webContents);
+  bar.webContents.loadURL(BASE + "shell.html");
+  bar.webContents.on("did-finish-load", sendTabs);
+  win.contentView.addChildView(bar);
+
   layout();
   show(settings.view);
 
-  win.on('resize', layout);
-  win.on('maximize', layout);
-  win.on('unmaximize', layout);
-  win.on('focus', () => views[current] && views[current].webContents.focus());
+  win.on("resize", layout);
+  win.on("maximize", layout);
+  win.on("unmaximize", layout);
+  win.on("focus", () => views[current] && views[current].webContents.focus());
 
   let closing = false;
-  win.on('close', async (e) => {
+  win.on("close", async (e) => {
     settings.maximized = win.isMaximized();
     if (!win.isMaximized() && !win.isMinimized()) settings.bounds = win.getBounds();
     saveSettings();
     if (closing) return;
     e.preventDefault();
-    let busy = false;
-    for (const v of Object.values(views)) {
-      try { busy = busy || await v.webContents.executeJavaScript("!!document.querySelector('#phs .ph, #items .it')"); } catch {}
+    const busy = [];
+    for (const [id, v] of Object.entries(views)) {
+      try {
+        const has = await v.webContents.executeJavaScript(
+          "typeof window.bnHasWork==='function'?!!window.bnHasWork():!!document.querySelector('#phs .ph, #items .it')",
+        );
+        if (has) busy.push(TAB[id].title);
+      } catch {}
     }
-    if (busy) {
+    if (busy.length) {
       const r = await dialog.showMessageBox(win, {
-        type: 'question', buttons: ['Tutup', 'Batal'], defaultId: 1, cancelId: 1,
-        title: APP_NAME, message: 'Tutup aplikasi?',
-        detail: 'Foto yang sedang dikerjakan akan hilang. File PDF dan JPG yang sudah disimpan tetap aman.',
+        type: "question",
+        buttons: ["Tutup", "Batal"],
+        defaultId: 1,
+        cancelId: 1,
+        title: APP_NAME,
+        message: "Tutup aplikasi?",
+        detail: `Pekerjaan di ${busy.join(", ")} akan hilang. File PDF dan JPG yang sudah disimpan tetap aman.`,
       });
       if (r.response !== 0) return;
     }
     closing = true;
     win.close();
   });
-  win.on('closed', () => { win = null; app.quit(); });
+  win.on("closed", () => {
+    win = null;
+    app.quit();
+  });
 }
 
 /* ---------- penyimpanan file (PDF / JPG) ---------- */
 const reserved = new Set();
 function uniquePath(dir, name) {
-  const ext = path.extname(name), base = path.basename(name, ext) || 'file';
-  let p = path.join(dir, base + ext), i = 1;
+  const ext = path.extname(name),
+    base = path.basename(name, ext) || "file";
+  let p = path.join(dir, base + ext),
+    i = 1;
   while (fs.existsSync(p) || reserved.has(p.toLowerCase())) p = path.join(dir, `${base} (${++i})${ext}`);
   reserved.add(p.toLowerCase());
   return p;
 }
 function setupDownloads() {
-  session.defaultSession.on('will-download', (e, item, wc) => {
+  session.defaultSession.on("will-download", (e, item, wc) => {
     let dir = settings.saveDir;
-    try { fs.mkdirSync(dir, { recursive: true }); } catch { dir = app.getPath('downloads'); }
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch {
+      dir = app.getPath("downloads");
+    }
     const p = uniquePath(dir, item.getFilename());
     item.setSavePath(p);
-    item.once('done', (_e, state) => {
+    item.once("done", (_e, state) => {
       reserved.delete(p.toLowerCase());
-      if (!wc.isDestroyed()) wc.send('bn:saved', { ok: state === 'completed', path: p, name: path.basename(p), dir });
+      if (!wc.isDestroyed()) wc.send("bn:saved", { ok: state === "completed", path: p, name: path.basename(p), dir });
     });
   });
 }
-
 async function chooseFolder() {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Pilih folder untuk menyimpan PDF dan JPG',
+    title: "Pilih folder untuk menyimpan PDF dan JPG",
     defaultPath: settings.saveDir,
-    properties: ['openDirectory', 'createDirectory'],
+    properties: ["openDirectory", "createDirectory"],
   });
   if (r.canceled || !r.filePaths[0]) return;
   settings.saveDir = r.filePaths[0];
@@ -163,63 +263,145 @@ function openFolder() {
   shell.openPath(settings.saveDir);
 }
 
+/* ---------- cetak ---------- */
+// Daftar ukuran kertas yang dimiliki driver printer (dibaca dari Windows), dalam mm.
+const paperCache = new Map();
+function paperSizes(printer) {
+  if (process.platform !== "win32" || !printer) return Promise.resolve([]);
+  if (paperCache.has(printer)) return Promise.resolve(paperCache.get(printer));
+  const ps = [
+    "$ErrorActionPreference='Stop';",
+    "Add-Type -AssemblyName System.Drawing;",
+    "$s=New-Object System.Drawing.Printing.PrinterSettings;",
+    "$s.PrinterName=$env:BN_PRINTER;",
+    "$s.PaperSizes|ForEach-Object{'{0}|{1}|{2}' -f $_.PaperName,$_.Width,$_.Height}",
+  ].join("");
+  return new Promise((resolve) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps],
+      { env: { ...process.env, BN_PRINTER: printer }, windowsHide: true, timeout: 20000 },
+      (err, out) => {
+        const list = err
+          ? []
+          : String(out)
+              .split(/\r?\n/)
+              .map((l) => l.split("|"))
+              .filter((a) => a.length === 3 && +a[1] > 0 && +a[2] > 0)
+              .map(([name, w, h]) => ({ name, w: +(w * 0.254).toFixed(1), h: +(h * 0.254).toFixed(1) }));
+        if (list.length) paperCache.set(printer, list);
+        resolve(list);
+      },
+    );
+  });
+}
+
+ipcMain.handle("bn:printers", async (e) => {
+  const list = await e.sender.getPrintersAsync();
+  const id = viewIdOf(e.sender);
+  return {
+    printers: list.map((p) => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault })),
+    last: (settings.print[id] || {}).printer || "",
+    tool: id,
+  };
+});
+ipcMain.handle("bn:paperSizes", (e, printer) => paperSizes(String(printer || "")));
+ipcMain.handle("bn:print", (e, o = {}) => {
+  const id = viewIdOf(e.sender);
+  if (id && o.printer) {
+    settings.print[id] = { printer: o.printer };
+    saveSettings();
+  }
+  const opts = { silent: !o.dialog, printBackground: true, margins: { marginType: "none" } };
+  if (o.printer) opts.deviceName = o.printer;
+  if (o.copies > 1) opts.copies = Math.min(99, Math.round(o.copies));
+  if (o.w > 0 && o.h > 0) {
+    // Ukuran kertas selalu dikirim tegak (lebar < tinggi); halaman mendatar memakai landscape.
+    // Hasil uji: ukuran mendatar yang dikirim langsung membuat printer kembali ke kertas bawaannya.
+    const s = Math.min(o.w, o.h),
+      l = Math.max(o.w, o.h);
+    opts.pageSize = { width: Math.round(s * 1000), height: Math.round(l * 1000) };
+    opts.landscape = o.w > o.h;
+  }
+  return new Promise((resolve) => e.sender.print(opts, (ok, reason) => resolve({ ok, reason: reason || "" })));
+});
+ipcMain.on("bn:printerPrefs", (e, printer) => {
+  // Membuka "Printing Preferences" driver: jenis kertas (biasa / foto glossy) dan kualitas dipilih di sini.
+  if (process.platform !== "win32" || typeof printer !== "string" || !printer) return;
+  spawn("rundll32.exe", ["printui.dll,PrintUIEntry", "/e", "/n", printer], { detached: true, stdio: "ignore" }).unref();
+});
+
 /* ---------- menu ---------- */
 function buildMenu() {
   const active = () => views[current] && views[current].webContents;
   const tpl = [
     {
-      label: 'Berkas',
+      label: "Berkas",
       submenu: [
-        { label: 'Buka folder hasil', accelerator: 'CmdOrCtrl+Shift+O', click: openFolder },
-        { label: 'Ganti folder simpan…', click: chooseFolder },
+        { label: "Buka folder hasil", accelerator: "CmdOrCtrl+Shift+O", click: openFolder },
+        { label: "Ganti folder simpan…", click: chooseFolder },
         { label: `Folder sekarang: ${settings.saveDir}`, enabled: false },
-        { type: 'separator' },
-        { label: 'Keluar', accelerator: 'Alt+F4', click: () => win && win.close() },
+        { type: "separator" },
+        { label: "Keluar", accelerator: "Alt+F4", click: () => win && win.close() },
       ],
     },
     {
-      label: 'Alat',
-      submenu: Object.entries(TOOLS).map(([k, t]) => ({ label: t.title, accelerator: t.key, click: () => show(k) })),
+      label: "Layanan",
+      submenu: TABS.map((t) => ({ label: t.title, accelerator: t.key, click: () => show(t.id) })),
     },
     {
-      label: 'Edit',
+      label: "Edit",
       submenu: [
-        { label: 'Urungkan', role: 'undo' },
-        { label: 'Ulangi', role: 'redo' },
-        { type: 'separator' },
-        { label: 'Potong', role: 'cut' },
-        { label: 'Salin', role: 'copy' },
-        { label: 'Tempel', role: 'paste' },
-        { label: 'Pilih semua', role: 'selectAll' },
+        { label: "Urungkan", role: "undo" },
+        { label: "Ulangi", role: "redo" },
+        { type: "separator" },
+        { label: "Potong", role: "cut" },
+        { label: "Salin", role: "copy" },
+        { label: "Tempel", role: "paste" },
+        { label: "Pilih semua", role: "selectAll" },
       ],
     },
     {
-      label: 'Tampilan',
+      label: "Tampilan",
       submenu: [
-        { label: 'Perbesar', accelerator: 'CmdOrCtrl+=', click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() + 0.5); } },
-        { label: 'Perkecil', accelerator: 'CmdOrCtrl+-', click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() - 0.5); } },
-        { label: 'Ukuran normal', accelerator: 'CmdOrCtrl+0', click: () => { const w = active(); w && w.setZoomLevel(0); } },
-        { type: 'separator' },
-        { label: 'Layar penuh', accelerator: 'F11', click: () => win && win.setFullScreen(!win.isFullScreen()) },
-        { type: 'separator' },
+        { label: "Perbesar", accelerator: "CmdOrCtrl+=", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() + 0.5); } },
+        { label: "Perkecil", accelerator: "CmdOrCtrl+-", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() - 0.5); } },
+        { label: "Ukuran normal", accelerator: "CmdOrCtrl+0", click: () => { const w = active(); w && w.setZoomLevel(0); } },
+        { type: "separator" },
+        { label: "Layar penuh", accelerator: "F11", click: () => win && win.setFullScreen(!win.isFullScreen()) },
+        { type: "separator" },
         {
-          label: 'Mulai ulang alat ini (hapus semua foto)', click: async () => {
-            const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Mulai ulang', 'Batal'], defaultId: 1, cancelId: 1, message: 'Mulai ulang alat ini?', detail: 'Semua foto yang sedang dikerjakan di alat ini akan dihapus.' });
+          label: "Mulai ulang layanan ini (hapus semua pekerjaan)",
+          click: async () => {
+            const r = await dialog.showMessageBox(win, {
+              type: "warning",
+              buttons: ["Mulai ulang", "Batal"],
+              defaultId: 1,
+              cancelId: 1,
+              message: "Mulai ulang layanan ini?",
+              detail: "Semua foto atau file yang sedang dikerjakan di layanan ini akan dihapus.",
+            });
             if (r.response === 0) active() && active().reload();
           },
         },
       ],
     },
     {
-      label: 'Bantuan',
+      label: "Bantuan",
       submenu: [
         {
-          label: 'Tentang aplikasi', click: () => dialog.showMessageBox(win, {
-            title: APP_NAME, message: APP_NAME,
-            detail: `Versi ${app.getVersion()}\nBernice Stationery & Photocopy\n\nCtrl+1  Cetak Foto\nCtrl+2  Scan Dokumen\nCtrl+Tab  Pindah alat\nCtrl+V  Tempel foto (Scan Dokumen)\nCtrl+Shift+O  Buka folder hasil`,
-          }),
+          label: "Tentang aplikasi",
+          click: () =>
+            dialog.showMessageBox(win, {
+              title: APP_NAME,
+              message: APP_NAME,
+              detail:
+                `Versi ${app.getVersion()}\nBernice Stationery & Photocopy\n\n` +
+                TABS.filter((t) => t.id !== "home").map((t) => `${t.key.replace("CmdOrCtrl", "Ctrl")}  ${t.title}`).join("\n") +
+                "\nCtrl+Tab  Pindah tab\nCtrl+V  Tempel foto (Scan Dokumen)\nCtrl+Shift+O  Buka folder hasil",
+            }),
         },
-        { label: 'Alat pengembang', accelerator: 'CmdOrCtrl+Shift+I', click: () => active() && active().toggleDevTools() },
+        { label: "Alat pengembang", accelerator: "CmdOrCtrl+Shift+I", click: () => active() && active().toggleDevTools() },
       ],
     },
   ];
@@ -227,36 +409,62 @@ function buildMenu() {
 }
 
 /* ---------- pesan dari halaman ---------- */
-ipcMain.on('bn:switch', (e, name) => show(name));
-ipcMain.on('bn:open', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.openPath(p); });
-ipcMain.on('bn:reveal', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
-ipcMain.on('bn:folder', openFolder);
-ipcMain.handle('bn:print', (e) => new Promise((resolve) => {
-  // Ukuran kertas mengikuti @page di halaman; margin nol supaya ukuran foto/KTP tetap asli.
-  e.sender.print({ silent: false, printBackground: true, margins: { marginType: 'none' } }, (ok, reason) => resolve({ ok, reason }));
+ipcMain.on("bn:switch", (e, id) => show(id));
+ipcMain.on("bn:open", (e, p) => { if (typeof p === "string" && fs.existsSync(p)) shell.openPath(p); });
+ipcMain.on("bn:reveal", (e, p) => { if (typeof p === "string" && fs.existsSync(p)) shell.showItemInFolder(p); });
+ipcMain.on("bn:folder", openFolder);
+ipcMain.handle("bn:info", (e) => ({
+  saveDir: settings.saveDir,
+  tabs: TABS.map(({ id, title, key }) => ({ id, title, key: key.replace("CmdOrCtrl", "Ctrl") })),
+  view: viewIdOf(e.sender) || null,
+  active: current,
 }));
-ipcMain.handle('bn:info', () => ({ saveDir: settings.saveDir, tools: Object.fromEntries(Object.entries(TOOLS).map(([k, t]) => [k, t.title])), view: current }));
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on("second-instance", () => {
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('id.bernice.cetakscan');
+  app.setAppUserModelId("id.bernice.cetakscan");
   loadSettings();
-  // Font Google diambil dari salinan lokal, jadi aplikasi jalan tanpa internet.
-  const TYPES = { '.css': 'text/css', '.woff2': 'font/woff2' };
-  protocol.handle('https', (req) => {
+
+  // app://bernice/<path> -> file di folder app/
+  protocol.handle("app", (req) => {
     const u = new URL(req.url);
-    if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') {
-      const file = u.pathname.startsWith('/css') ? 'fonts.css' : path.basename(u.pathname);
+    const rel = decodeURIComponent(u.pathname).replace(/^\/+/, "");
+    const file = path.normalize(path.join(APP_DIR, rel));
+    if (!file.startsWith(APP_DIR + path.sep)) return new Response("", { status: 403 });
+    try {
+      const body = fs.readFileSync(file);
+      return new Response(body, { headers: { "content-type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream" } });
+    } catch {
+      return new Response("", { status: 404 });
+    }
+  });
+
+  // Font Google diambil dari salinan lokal, jadi aplikasi jalan tanpa internet.
+  const TYPES = { ".css": "text/css", ".woff2": "font/woff2" };
+  protocol.handle("https", (req) => {
+    const u = new URL(req.url);
+    if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") {
+      const file = u.pathname.startsWith("/css") ? "fonts.css" : path.basename(u.pathname);
       try {
         const body = fs.readFileSync(path.join(FONT_DIR, file));
-        return new Response(body, { headers: { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'access-control-allow-origin': '*' } });
-      } catch { return new Response('', { status: 404 }); }
+        return new Response(body, {
+          headers: { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "access-control-allow-origin": "*" },
+        });
+      } catch {
+        return new Response("", { status: 404 });
+      }
     }
     return net.fetch(req, { bypassCustomProtocolHandlers: true });
   });
+
   setupDownloads();
   buildMenu();
   createWindow();
 });
-app.on('window-all-closed', () => app.quit());
+app.on("window-all-closed", () => app.quit());

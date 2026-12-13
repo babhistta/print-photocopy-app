@@ -1,0 +1,55 @@
+{
+  "name": "bernice-cetak-scan",
+  "productName": "Bernice Cetak & Scan",
+  "version": "1.0.0",
+  "description": "Aplikasi toko Bernice Stationery & Photocopy: Cetak Foto dan Scan Dokumen",
+  "main": "main.js",
+  "author": "Bernice Stationery & Photocopy",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron build/make-icon.js",
+    "dist": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "id.bernice.cetakscan",
+    "productName": "Bernice Cetak & Scan",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Bernice Cetak & Scan",
+      "artifactName": "Bernice-Cetak-Scan-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "id_ID"
+      ],
+      "language": "1057"
+    },
+    "portable": {
+      "artifactName": "Bernice-Cetak-Scan-Portable-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/schibsted-grotesk": "^5.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

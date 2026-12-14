@@ -18,7 +18,7 @@ Semua berjalan tanpa internet, termasuk pemisah latar pas foto (model MediaPipe 
 **Unduh installer:** [Google Drive](https://drive.google.com/file/d/1qiyr2VT2htXmXtQBMZAI93YmikZ853ce/view?usp=sharing)
 atau [GitHub Releases](https://github.com/babhistta/print-photocopy-app/releases/latest).
 
-Jalankan `Bernice-Cetak-Scan-Setup-1.1.0.exe` (bisa juga dibuat sendiri dengan `npm run dist`, hasilnya ada di folder `dist`). Installer membuat shortcut di Desktop dan Start Menu.
+Jalankan `Bernice-Cetak-Scan-Setup-1.2.0.exe` (bisa juga dibuat sendiri dengan `npm run dist`, hasilnya ada di folder `dist`). Installer membuat shortcut di Desktop dan Start Menu.
 File installer tidak disimpan di repo ini karena ukurannya di atas batas 100 MB GitHub.
 Windows mungkin menampilkan peringatan "Windows melindungi PC Anda" karena aplikasi belum ditandatangani.
 Klik **Info selengkapnya**, lalu **Tetap jalankan**.

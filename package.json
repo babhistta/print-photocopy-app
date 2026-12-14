@@ -17,6 +17,11 @@
   "build": {
     "appId": "id.bernice.cetakscan",
     "productName": "Bernice Cetak & Scan",
+    "electronLanguages": [
+      "id",
+      "en-US"
+    ],
+    "compression": "maximum",
     "files": [
       "main.js",
       "preload.js",

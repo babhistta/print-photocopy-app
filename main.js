@@ -11,6 +11,7 @@ const {
   screen,
   protocol,
   net,
+  nativeTheme,
 } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -30,16 +31,72 @@ const FONT_DIR = path.join(APP_DIR, "fonts");
 const BASE = "app://bernice/";
 const BAR_H = 56;
 
-// Urutan tab di bagian atas jendela.
+// Urutan tab di bagian atas jendela. Judul: [Indonesia, Inggris].
 const TABS = [
-  { id: "home", title: "Beranda", url: "home.html", key: "Alt+Home" },
-  { id: "pas", title: "Pas Foto", url: "tools/cetak-foto.html?mode=pas", key: "CmdOrCtrl+1" },
-  { id: "pol", title: "Polaroid", url: "tools/cetak-foto.html?mode=pol", key: "CmdOrCtrl+2" },
-  { id: "foto", title: "Cetak Foto", url: "tools/cetak-foto.html?mode=foto", key: "CmdOrCtrl+3" },
-  { id: "scan", title: "Scan Dokumen", url: "tools/scan-dokumen.html", key: "CmdOrCtrl+4" },
-  { id: "pdf", title: "Edit PDF", url: "tools/pdf.html", key: "CmdOrCtrl+5" },
+  { id: "home", titles: ["Beranda", "Home"], url: "home.html", key: "Alt+Home" },
+  { id: "pas", titles: ["Pas Foto", "ID Photo"], url: "tools/cetak-foto.html?mode=pas", key: "CmdOrCtrl+1" },
+  { id: "pol", titles: ["Polaroid", "Polaroid"], url: "tools/cetak-foto.html?mode=pol", key: "CmdOrCtrl+2" },
+  { id: "foto", titles: ["Cetak Foto", "Photo Print"], url: "tools/cetak-foto.html?mode=foto", key: "CmdOrCtrl+3" },
+  { id: "scan", titles: ["Scan Dokumen", "Scan Document"], url: "tools/scan-dokumen.html", key: "CmdOrCtrl+4" },
+  { id: "pdf", titles: ["Edit PDF", "Edit PDF"], url: "tools/pdf.html", key: "CmdOrCtrl+5" },
 ];
 const TAB = Object.fromEntries(TABS.map((t) => [t.id, t]));
+const title = (id) => TAB[id].titles[settings.lang === "en" ? 1 : 0];
+
+/* ---------- teks menu dan dialog: [Indonesia, Inggris] ---------- */
+const TX = {
+  file: ["Berkas", "File"],
+  openFolder: ["Buka folder hasil", "Open output folder"],
+  chooseFolder: ["Ganti folder simpan…", "Change save folder…"],
+  folderNow: ["Folder sekarang: {d}", "Current folder: {d}"],
+  quit: ["Keluar", "Exit"],
+  services: ["Layanan", "Services"],
+  edit: ["Edit", "Edit"],
+  undo: ["Urungkan", "Undo"],
+  redo: ["Ulangi", "Redo"],
+  cut: ["Potong", "Cut"],
+  copy: ["Salin", "Copy"],
+  paste: ["Tempel", "Paste"],
+  selectAll: ["Pilih semua", "Select all"],
+  view: ["Tampilan", "View"],
+  zoomIn: ["Perbesar", "Zoom in"],
+  zoomOut: ["Perkecil", "Zoom out"],
+  zoomReset: ["Ukuran normal", "Actual size"],
+  fullscreen: ["Layar penuh", "Full screen"],
+  theme: ["Tema", "Theme"],
+  themeSystem: ["Ikuti Windows", "Follow Windows"],
+  themeLight: ["Terang", "Light"],
+  themeDark: ["Gelap", "Dark"],
+  language: ["Bahasa", "Language"],
+  restart: ["Mulai ulang layanan ini (hapus semua pekerjaan)", "Restart this service (clears all work)"],
+  restartBtn: ["Mulai ulang", "Restart"],
+  cancel: ["Batal", "Cancel"],
+  restartMsg: ["Mulai ulang layanan ini?", "Restart this service?"],
+  restartDetail: ["Semua foto atau file yang sedang dikerjakan di layanan ini akan dihapus.", "All photos or files you are working on in this service will be cleared."],
+  help: ["Bantuan", "Help"],
+  about: ["Tentang aplikasi", "About"],
+  devtools: ["Alat pengembang", "Developer tools"],
+  version: ["Versi {v}", "Version {v}"],
+  keysTail: [
+    "Ctrl+Tab  Pindah tab\nCtrl+V  Tempel foto (Scan Dokumen)\nCtrl+Shift+O  Buka folder hasil",
+    "Ctrl+Tab  Switch tab\nCtrl+V  Paste photo (Scan Document)\nCtrl+Shift+O  Open output folder",
+  ],
+  closeBtn: ["Tutup", "Close"],
+  closeMsg: ["Tutup aplikasi?", "Close the app?"],
+  closeDetail: [
+    "Pekerjaan di {list} akan hilang. File PDF dan JPG yang sudah disimpan tetap aman.",
+    "Work in {list} will be lost. PDF and JPG files you already saved are safe.",
+  ],
+  folderTitle: ["Pilih folder untuk menyimpan PDF dan JPG", "Choose a folder for saving PDF and JPG files"],
+  langMsg: ["Ganti bahasa sekarang?", "Change the language now?"],
+  langDetail: [
+    "Layanan {list} masih berisi pekerjaan. Untuk memakai bahasa baru, layanan itu harus dimuat ulang dan pekerjaannya akan hilang.\n\nPilih Nanti untuk tetap bekerja; bahasa baru dipakai di layanan itu saat aplikasi dibuka lagi.",
+    "{list} still has work in progress. To use the new language, it must be reloaded and the work will be lost.\n\nChoose Later to keep working; the new language is used there the next time the app opens.",
+  ],
+  reloadNow: ["Muat ulang sekarang", "Reload now"],
+  later: ["Nanti", "Later"],
+};
+const tx = (k, v = {}) => TX[k][settings.lang === "en" ? 1 : 0].replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -71,6 +128,8 @@ function loadSettings() {
   if (!settings.saveDir) settings.saveDir = path.join(app.getPath("downloads"), "Bernice");
   if (!TAB[settings.view]) settings.view = "home";
   if (!settings.print) settings.print = {};
+  if (!["id", "en"].includes(settings.lang)) settings.lang = "id";
+  if (!["system", "light", "dark"].includes(settings.theme)) settings.theme = "system";
 }
 function saveSettings() {
   try {
@@ -148,10 +207,70 @@ function show(id) {
   current = id;
   for (const [k, v] of Object.entries(views)) v.setVisible(k === id);
   views[id].webContents.focus();
-  win.setTitle(id === "home" ? APP_NAME : `${TAB[id].title} - ${APP_NAME}`);
+  setWinTitle();
   settings.view = id;
   saveSettings();
   sendTabs();
+}
+
+function setWinTitle() {
+  if (win && current) win.setTitle(current === "home" ? APP_NAME : `${title(current)} - ${APP_NAME}`);
+}
+
+/* ---------- tema ---------- */
+const isDark = () => nativeTheme.shouldUseDarkColors;
+function applyTheme() {
+  nativeTheme.themeSource = settings.theme;
+  if (win) win.setBackgroundColor(isDark() ? "#0a1c1a" : "#eef2f1");
+  if (bar) bar.setBackgroundColor(isDark() ? "#112c29" : "#ffffff");
+}
+function setTheme(t) {
+  settings.theme = t;
+  saveSettings();
+  applyTheme();
+  buildMenu();
+}
+nativeTheme.on("updated", () => {
+  if (win) win.setBackgroundColor(isDark() ? "#0a1c1a" : "#eef2f1");
+  if (bar) bar.setBackgroundColor(isDark() ? "#112c29" : "#ffffff");
+});
+
+/* ---------- bahasa ---------- */
+// Layanan yang masih berisi pekerjaan (foto atau file yang belum ditutup).
+async function busyTabs() {
+  const busy = [];
+  for (const [id, v] of Object.entries(views)) {
+    try {
+      const has = await v.webContents.executeJavaScript(
+        "typeof window.bnHasWork==='function'?!!window.bnHasWork():!!document.querySelector('#phs .ph, #items .it')",
+      );
+      if (has) busy.push(id);
+    } catch {}
+  }
+  return busy;
+}
+async function setLang(l) {
+  if (settings.lang === l) return;
+  settings.lang = l;
+  saveSettings();
+  buildMenu();
+  setWinTitle();
+  const busy = await busyTabs();
+  let reloadBusy = true;
+  if (busy.length) {
+    const r = await dialog.showMessageBox(win, {
+      type: "question",
+      buttons: [tx("reloadNow"), tx("later")],
+      defaultId: 1,
+      cancelId: 1,
+      title: APP_NAME,
+      message: tx("langMsg"),
+      detail: tx("langDetail", { list: busy.map(title).join(", ") }),
+    });
+    reloadBusy = r.response === 0;
+  }
+  if (bar) bar.webContents.reload();
+  for (const [id, v] of Object.entries(views)) if (reloadBusy || !busy.includes(id)) v.webContents.reload();
 }
 
 function createWindow() {
@@ -163,13 +282,13 @@ function createWindow() {
     minHeight: 640,
     title: APP_NAME,
     icon: path.join(APP_DIR, "icon.png"),
-    backgroundColor: "#eef2f1",
+    backgroundColor: isDark() ? "#0a1c1a" : "#eef2f1",
     autoHideMenuBar: false,
   });
   if (settings.maximized !== false) win.maximize();
 
   bar = new WebContentsView({ webPreferences: webPrefs() });
-  bar.setBackgroundColor("#ffffff");
+  bar.setBackgroundColor(isDark() ? "#112c29" : "#ffffff");
   guard(bar.webContents);
   bar.webContents.loadURL(BASE + "shell.html");
   bar.webContents.on("did-finish-load", sendTabs);
@@ -190,24 +309,16 @@ function createWindow() {
     saveSettings();
     if (closing) return;
     e.preventDefault();
-    const busy = [];
-    for (const [id, v] of Object.entries(views)) {
-      try {
-        const has = await v.webContents.executeJavaScript(
-          "typeof window.bnHasWork==='function'?!!window.bnHasWork():!!document.querySelector('#phs .ph, #items .it')",
-        );
-        if (has) busy.push(TAB[id].title);
-      } catch {}
-    }
+    const busy = await busyTabs();
     if (busy.length) {
       const r = await dialog.showMessageBox(win, {
         type: "question",
-        buttons: ["Tutup", "Batal"],
+        buttons: [tx("closeBtn"), tx("cancel")],
         defaultId: 1,
         cancelId: 1,
         title: APP_NAME,
-        message: "Tutup aplikasi?",
-        detail: `Pekerjaan di ${busy.join(", ")} akan hilang. File PDF dan JPG yang sudah disimpan tetap aman.`,
+        message: tx("closeMsg"),
+        detail: tx("closeDetail", { list: busy.map(title).join(", ") }),
       });
       if (r.response !== 0) return;
     }
@@ -249,7 +360,7 @@ function setupDownloads() {
 }
 async function chooseFolder() {
   const r = await dialog.showOpenDialog(win, {
-    title: "Pilih folder untuk menyimpan PDF dan JPG",
+    title: tx("folderTitle"),
     defaultPath: settings.saveDir,
     properties: ["openDirectory", "createDirectory"],
   });
@@ -336,50 +447,67 @@ function buildMenu() {
   const active = () => views[current] && views[current].webContents;
   const tpl = [
     {
-      label: "Berkas",
+      label: tx("file"),
       submenu: [
-        { label: "Buka folder hasil", accelerator: "CmdOrCtrl+Shift+O", click: openFolder },
-        { label: "Ganti folder simpan…", click: chooseFolder },
-        { label: `Folder sekarang: ${settings.saveDir}`, enabled: false },
+        { label: tx("openFolder"), accelerator: "CmdOrCtrl+Shift+O", click: openFolder },
+        { label: tx("chooseFolder"), click: chooseFolder },
+        { label: tx("folderNow", { d: settings.saveDir }), enabled: false },
         { type: "separator" },
-        { label: "Keluar", accelerator: "Alt+F4", click: () => win && win.close() },
+        { label: tx("quit"), accelerator: "Alt+F4", click: () => win && win.close() },
       ],
     },
     {
-      label: "Layanan",
-      submenu: TABS.map((t) => ({ label: t.title, accelerator: t.key, click: () => show(t.id) })),
+      label: tx("services"),
+      submenu: TABS.map((t) => ({ label: title(t.id), accelerator: t.key, click: () => show(t.id) })),
     },
     {
-      label: "Edit",
+      label: tx("edit"),
       submenu: [
-        { label: "Urungkan", role: "undo" },
-        { label: "Ulangi", role: "redo" },
+        { label: tx("undo"), role: "undo" },
+        { label: tx("redo"), role: "redo" },
         { type: "separator" },
-        { label: "Potong", role: "cut" },
-        { label: "Salin", role: "copy" },
-        { label: "Tempel", role: "paste" },
-        { label: "Pilih semua", role: "selectAll" },
+        { label: tx("cut"), role: "cut" },
+        { label: tx("copy"), role: "copy" },
+        { label: tx("paste"), role: "paste" },
+        { label: tx("selectAll"), role: "selectAll" },
       ],
     },
     {
-      label: "Tampilan",
+      label: tx("view"),
       submenu: [
-        { label: "Perbesar", accelerator: "CmdOrCtrl+=", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() + 0.5); } },
-        { label: "Perkecil", accelerator: "CmdOrCtrl+-", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() - 0.5); } },
-        { label: "Ukuran normal", accelerator: "CmdOrCtrl+0", click: () => { const w = active(); w && w.setZoomLevel(0); } },
+        {
+          label: tx("theme"),
+          submenu: [
+            ["system", tx("themeSystem")],
+            ["light", tx("themeLight")],
+            ["dark", tx("themeDark")],
+          ].map(([v, label]) => ({ label, type: "radio", checked: settings.theme === v, click: () => setTheme(v) })),
+        },
+        {
+          // Nama bahasa ditulis dalam bahasanya sendiri, supaya tetap terbaca kalau salah pilih.
+          label: settings.lang === "en" ? "Language / Bahasa" : "Bahasa / Language",
+          submenu: [
+            ["id", "Bahasa Indonesia"],
+            ["en", "English"],
+          ].map(([v, label]) => ({ label, type: "radio", checked: settings.lang === v, click: () => setLang(v) })),
+        },
         { type: "separator" },
-        { label: "Layar penuh", accelerator: "F11", click: () => win && win.setFullScreen(!win.isFullScreen()) },
+        { label: tx("zoomIn"), accelerator: "CmdOrCtrl+=", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() + 0.5); } },
+        { label: tx("zoomOut"), accelerator: "CmdOrCtrl+-", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() - 0.5); } },
+        { label: tx("zoomReset"), accelerator: "CmdOrCtrl+0", click: () => { const w = active(); w && w.setZoomLevel(0); } },
+        { type: "separator" },
+        { label: tx("fullscreen"), accelerator: "F11", click: () => win && win.setFullScreen(!win.isFullScreen()) },
         { type: "separator" },
         {
-          label: "Mulai ulang layanan ini (hapus semua pekerjaan)",
+          label: tx("restart"),
           click: async () => {
             const r = await dialog.showMessageBox(win, {
               type: "warning",
-              buttons: ["Mulai ulang", "Batal"],
+              buttons: [tx("restartBtn"), tx("cancel")],
               defaultId: 1,
               cancelId: 1,
-              message: "Mulai ulang layanan ini?",
-              detail: "Semua foto atau file yang sedang dikerjakan di layanan ini akan dihapus.",
+              message: tx("restartMsg"),
+              detail: tx("restartDetail"),
             });
             if (r.response === 0) active() && active().reload();
           },
@@ -387,21 +515,22 @@ function buildMenu() {
       ],
     },
     {
-      label: "Bantuan",
+      label: tx("help"),
       submenu: [
         {
-          label: "Tentang aplikasi",
+          label: tx("about"),
           click: () =>
             dialog.showMessageBox(win, {
               title: APP_NAME,
               message: APP_NAME,
               detail:
-                `Versi ${app.getVersion()}\nBernice Stationery & Photocopy\n\n` +
-                TABS.filter((t) => t.id !== "home").map((t) => `${t.key.replace("CmdOrCtrl", "Ctrl")}  ${t.title}`).join("\n") +
-                "\nCtrl+Tab  Pindah tab\nCtrl+V  Tempel foto (Scan Dokumen)\nCtrl+Shift+O  Buka folder hasil",
+                `${tx("version", { v: app.getVersion() })}\nBernice Stationery & Photocopy\n\n` +
+                TABS.filter((t) => t.id !== "home").map((t) => `${t.key.replace("CmdOrCtrl", "Ctrl")}  ${title(t.id)}`).join("\n") +
+                "\n" +
+                tx("keysTail"),
             }),
         },
-        { label: "Alat pengembang", accelerator: "CmdOrCtrl+Shift+I", click: () => active() && active().toggleDevTools() },
+        { label: tx("devtools"), accelerator: "CmdOrCtrl+Shift+I", click: () => active() && active().toggleDevTools() },
       ],
     },
   ];
@@ -413,9 +542,10 @@ ipcMain.on("bn:switch", (e, id) => show(id));
 ipcMain.on("bn:open", (e, p) => { if (typeof p === "string" && fs.existsSync(p)) shell.openPath(p); });
 ipcMain.on("bn:reveal", (e, p) => { if (typeof p === "string" && fs.existsSync(p)) shell.showItemInFolder(p); });
 ipcMain.on("bn:folder", openFolder);
+ipcMain.on("bn:lang", (e) => (e.returnValue = settings.lang || "id"));
 ipcMain.handle("bn:info", (e) => ({
   saveDir: settings.saveDir,
-  tabs: TABS.map(({ id, title, key }) => ({ id, title, key: key.replace("CmdOrCtrl", "Ctrl") })),
+  tabs: TABS.map(({ id, key }) => ({ id, title: title(id), key: key.replace("CmdOrCtrl", "Ctrl") })),
   view: viewIdOf(e.sender) || null,
   active: current,
 }));
@@ -430,6 +560,7 @@ app.on("second-instance", () => {
 app.whenReady().then(() => {
   app.setAppUserModelId("id.bernice.cetakscan");
   loadSettings();
+  nativeTheme.themeSource = settings.theme;
 
   // app://bernice/<path> -> file di folder app/
   protocol.handle("app", (req) => {

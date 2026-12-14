@@ -32,6 +32,8 @@ Klik **Info selengkapnya**, lalu **Tetap jalankan**.
 | Simpan PDF / Simpan JPG | File langsung tersimpan di folder **Downloads\Bernice**. Tidak pernah menimpa file lama. |
 | Cetak | Membuka panel cetak aplikasi (lihat di bawah). |
 | Menu **Berkas > Ganti folder simpan…** | Mengganti folder hasil. |
+| Menu **Tampilan > Tema** | Terang, Gelap, atau Ikuti Windows. Berlaku langsung. |
+| Menu **Tampilan > Bahasa / Language** | Bahasa Indonesia atau English. Layanan dimuat ulang; kalau masih ada pekerjaan, aplikasi bertanya dulu. |
 | `Ctrl+Shift+O` / tombol **Folder hasil** | Membuka folder hasil. |
 
 ### Mencetak di kertas yang benar
@@ -73,6 +75,7 @@ Untuk mencoba tanpa membuat installer: `npm start`.
 - `app/tools/cetak-foto.html`: Pas Foto, Polaroid, Cetak Foto (satu file, mode dipilih lewat `?mode=pas|pol|foto`)
 - `app/tools/scan-dokumen.html`: Scan Dokumen
 - `app/tools/pdf.html`: Edit PDF
+- `app/i18n.js`: terjemahan Inggris untuk halaman (teks baru di halaman ditambahkan terjemahannya di sini; menu ada di `main.js`, panel cetak di `preload.js`)
 - `app/fonts/`: salinan lokal font Google
 - `build/vendor.js`: menyalin pustaka ke `app/vendor` (`npm run vendor`)
 - `build/make-icon.js`: membuat ikon dari logo (`npm run icon`)

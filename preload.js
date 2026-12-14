@@ -5,11 +5,66 @@ const { ipcRenderer, contextBridge, webFrame } = require("electron");
 
 const isTool = location.pathname.startsWith("/tools/");
 
+/* ---------- bahasa ---------- */
+let LANG = "id";
+try {
+  LANG = ipcRenderer.sendSync("bn:lang") === "en" ? "en" : "id";
+} catch {}
+const EN = LANG === "en";
+// Teks panel cetak dan pemberitahuan. {x} diganti nilai.
+const TX = {
+  saveFail: ["Gagal menyimpan {name}", "Could not save {name}"],
+  saveFailHint: ["Coba lagi, atau ganti folder simpan di menu Berkas.", "Try again, or change the save folder in the File menu."],
+  close: ["Tutup", "Close"],
+  savedN: ["{n} file tersimpan", "{n} files saved"],
+  saved1: ["Tersimpan: {name}", "Saved: {name}"],
+  inDir: ["di {dir}", "in {dir}"],
+  openFile: ["Buka file", "Open file"],
+  reveal: ["Tampilkan di folder", "Show in folder"],
+  landscape: [", mendatar", ", landscape"],
+  print: ["Cetak", "Print"],
+  sheets: ["{n} lembar", "{n} {s}"],
+  primary: [" (utama)", " (default)"],
+  noPrinter: ["Tidak ada printer yang terpasang di Windows.", "No printers are installed in Windows."],
+  paperSize: ["Ukuran kertas", "Paper size"],
+  pagesShort: [" ({n} hlm)", " ({n} p.)"],
+  multiSize: [
+    "Halaman di sini punya {n} ukuran berbeda. Sekali cetak hanya bisa memakai satu ukuran kertas, jadi halaman dengan ukuran lain diperkecil atau diperbesar supaya muat. Agar pas, cetak per ukuran.",
+    "The pages here have {n} different sizes. One print job can only use one paper size, so pages of another size are scaled to fit. For an exact fit, print each size separately.",
+  ],
+  checking: ["Memeriksa ukuran kertas printer…", "Checking the printer's paper sizes…"],
+  kind: [
+    "<b>Jenis kertas (HVS atau kertas foto) dan kualitas</b> diatur di pengaturan driver printer, lalu tersimpan untuk cetakan berikutnya. Untuk pas foto dan polaroid pilih <b>Photo Paper / Glossy</b> dan kualitas tinggi.",
+    "<b>Paper type (plain or photo paper) and quality</b> are set in the printer driver settings, and are kept for the next prints. For ID photos and polaroids choose <b>Photo Paper / Glossy</b> and high quality.",
+  ],
+  prefs: ["Buka pengaturan printer…", "Open printer settings…"],
+  copies: ["Jumlah salinan", "Copies"],
+  winDlgTitle: ["Pakai jendela cetak Windows", "Use the Windows print window"],
+  winDlg: ["Pakai dialog Windows", "Use Windows dialog"],
+  cancel: ["Batal", "Cancel"],
+  noSize: ["Halaman ini tidak menentukan ukuran kertas, jadi ukuran mengikuti pengaturan printer.", "This page does not set a paper size, so the size follows the printer settings."],
+  pickPrinter: ["Pilih printer.", "Choose a printer."],
+  unknownList: [
+    "Kertas {nm} akan diminta ke printer. Daftar ukuran kertas printer ini tidak bisa dibaca, jadi pastikan ukuran itu ada di driver.",
+    "The printer will be asked for {nm} paper. This printer's list of paper sizes could not be read, so make sure that size exists in the driver.",
+  ],
+  hasSize: ["✓ Printer punya ukuran ini (<b>{hit}</b>). Pasang kertas <b>{nm}</b> di printer{land}.", "✓ The printer has this size (<b>{hit}</b>). Load <b>{nm}</b> paper in the printer{land}."],
+  landNote: ["; halaman dicetak mendatar", "; the page prints in landscape"],
+  noSizeWarn: [
+    "⚠ Printer ini <b>tidak punya</b> ukuran {nm}. Windows akan memakai kertas bawaan printer, jadi hasil bisa bergeser atau terpotong. Tambahkan ukuran ini di pengaturan printer (ukuran kustom), atau pilih kertas lain di aplikasi.",
+    "⚠ This printer <b>does not have</b> the {nm} size. Windows will use the printer's default paper, so the result may shift or be cut off. Add this size in the printer settings (custom size), or choose another paper in the app.",
+  ],
+  sending: ["Mengirim…", "Sending…"],
+  printFail: ["Gagal mencetak{r}. Periksa printer menyala dan tersambung, lalu coba lagi.", "Could not print{r}. Check that the printer is on and connected, then try again."],
+};
+const tx = (k, v = {}) => TX[k][EN ? 1 : 0].replace(/\{(\w+)\}/g, (_, n) => (v[n] ?? ""));
+
 /* ---------- API untuk halaman ---------- */
 contextBridge.exposeInMainWorld("bn", {
   info: () => ipcRenderer.invoke("bn:info"),
   go: (id) => ipcRenderer.send("bn:switch", String(id)),
   folder: () => ipcRenderer.send("bn:folder"),
+  lang: LANG,
   onTabs: (cb) => ipcRenderer.on("bn:tabs", (_e, s) => cb(s)),
 });
 contextBridge.exposeInMainWorld("bnApp", { print: () => openPrint() });
@@ -40,29 +95,29 @@ header .brand>h1{border-left:0!important;padding-left:0!important}
 .bn-toast button:hover{background:rgba(255,255,255,.22)}
 .bn-toast button.y{background:#F4B517;border-color:#F4B517;color:#0F423D}
 .bn-toast .x{margin-left:auto;background:none;border:0;opacity:.7;padding:5px 6px}
-.bn-pp{position:fixed;inset:0;z-index:10000;background:rgba(10,28,26,.45);display:flex;align-items:center;justify-content:center;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#14211f}
-.bn-pp .bx{background:#fff;border-radius:14px;border-top:5px solid #F4B517;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px 18px}
-.bn-pp h2{margin:0 0 4px;font-size:20px;color:#0F423D}
-.bn-pp .sub{color:#5f6f6c;margin:0 0 14px}
-.bn-pp label.f{display:grid;gap:5px;margin:0 0 12px;font-weight:600;color:#0F423D}
-.bn-pp select,.bn-pp input{font:inherit;color:#14211f;border:1px solid #cdd8d6;border-radius:8px;min-height:38px;padding:0 10px;background:#fff;width:100%;box-sizing:border-box}
-.bn-pp .bn-cp{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-weight:600;color:#0F423D}
+.bn-pp{color-scheme:light dark;--t:light-dark(#14211f,#e4efed);--h:light-dark(#0F423D,#F4B517);--m:light-dark(#5f6f6c,#9bb4b0);--l:light-dark(#cdd8d6,#2a4a46);--p:light-dark(#fff,#112c29);position:fixed;inset:0;z-index:10000;background:rgba(10,28,26,.55);display:flex;align-items:center;justify-content:center;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--t)}
+.bn-pp .bx{background:var(--p);border-radius:14px;border-top:5px solid #F4B517;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px 18px}
+.bn-pp h2{margin:0 0 4px;font-size:20px;color:var(--h)}
+.bn-pp .sub{color:var(--m);margin:0 0 14px}
+.bn-pp label.f{display:grid;gap:5px;margin:0 0 12px;font-weight:600;color:var(--h)}
+.bn-pp select,.bn-pp input{font:inherit;color:var(--t);border:1px solid var(--l);border-radius:8px;min-height:38px;padding:0 10px;background:var(--p);width:100%;box-sizing:border-box}
+.bn-pp .bn-cp{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-weight:600;color:var(--h)}
 .bn-pp .bn-cp input{width:90px}
 .bn-pp .st{border-radius:9px;padding:9px 12px;margin:0 0 12px;font-size:13.5px}
-.bn-pp .ok{background:#e7f4ee;color:#11553a}
-.bn-pp .warn{background:#fff3d6;color:#6b4a00}
-.bn-pp .bad{background:#fde5e1;color:#7a1d12}
-.bn-pp .muted{background:#f2f5f4;color:#5f6f6c}
-.bn-pp .kind{border:1px solid #dfe7e5;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13.5px;color:#3c4d4a}
-.bn-pp .kind b{color:#0F423D}
-.bn-pp .lnk{color:#0F423D;font-weight:700;text-decoration:underline;margin-top:6px;display:inline-block}
+.bn-pp .ok{background:light-dark(#e7f4ee,#123d2c);color:light-dark(#11553a,#a7e3c5)}
+.bn-pp .warn{background:light-dark(#fff3d6,#3a2e0c);color:light-dark(#6b4a00,#ffd98a)}
+.bn-pp .bad{background:light-dark(#fde5e1,#4a1a14);color:light-dark(#7a1d12,#ffb4a8)}
+.bn-pp .muted{background:light-dark(#f2f5f4,#183834);color:var(--m)}
+.bn-pp .kind{border:1px solid var(--l);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13.5px;color:var(--t)}
+.bn-pp .kind b{color:var(--h)}
+.bn-pp .lnk{color:var(--h);font-weight:700;text-decoration:underline;margin-top:6px;display:inline-block}
 .bn-pp .acts{display:flex;gap:8px;align-items:center;margin-top:6px}
 .bn-pp .acts .sp{flex:1}
-.bn-pp .b{border:1px solid #cdd8d6;border-radius:8px;padding:9px 16px;font-weight:600;color:#0F423D}
-.bn-pp .b:hover{border-color:#0F423D}
-.bn-pp .pri{background:#F4B517;border-color:#F4B517;padding:9px 26px;font-weight:700}
-.bn-pp .ghost{border:0;padding:9px 6px;color:#5f6f6c;text-decoration:underline;font-weight:500}
-.bn-pp button:focus-visible{outline:2px solid #0F423D;outline-offset:2px}
+.bn-pp .b{border:1px solid var(--l);border-radius:8px;padding:9px 16px;font-weight:600;color:var(--h)}
+.bn-pp .b:hover{border-color:var(--h)}
+.bn-pp .pri{background:#F4B517;border-color:#F4B517;color:#0F423D;padding:9px 26px;font-weight:700}
+.bn-pp .ghost{border:0;padding:9px 6px;color:var(--m);text-decoration:underline;font-weight:500}
+.bn-pp button:focus-visible{outline:2px solid var(--h);outline-offset:2px}
 .bn-pp button[disabled]{opacity:.5;cursor:default}
 @media print{.bn-toast,.bn-pp{display:none!important}}
 `;
@@ -91,14 +146,14 @@ function showSaved(d) {
   }
   if (!d.ok) {
     toast.className = "bn-toast err on";
-    toast.innerHTML = `<b>Gagal menyimpan ${esc(d.name)}</b><small>Coba lagi, atau ganti folder simpan di menu Berkas.</small><div class="r"><button data-a="x" class="x">Tutup</button></div>`;
+    toast.innerHTML = `<b>${esc(tx("saveFail", { name: d.name }))}</b><small>${tx("saveFailHint")}</small><div class="r"><button data-a="x" class="x">${tx("close")}</button></div>`;
   } else {
     if (!toast.classList.contains("on")) batch = [];
     batch.push(d);
     const n = batch.length;
     toast.className = "bn-toast on";
-    toast.innerHTML = `<b>${n > 1 ? `${n} file tersimpan` : `Tersimpan: ${esc(d.name)}`}</b><small title="${esc(d.dir)}">di ${esc(d.dir)}</small>
-      <div class="r">${n > 1 ? "" : '<button data-a="open" class="y">Buka file</button>'}<button data-a="reveal">Tampilkan di folder</button><button data-a="x" class="x" aria-label="Tutup">✕</button></div>`;
+    toast.innerHTML = `<b>${esc(n > 1 ? tx("savedN", { n }) : tx("saved1", { name: d.name }))}</b><small title="${esc(d.dir)}">${esc(tx("inDir", { dir: d.dir }))}</small>
+      <div class="r">${n > 1 ? "" : `<button data-a="open" class="y">${tx("openFile")}</button>`}<button data-a="reveal">${tx("reveal")}</button><button data-a="x" class="x" aria-label="${tx("close")}">✕</button></div>`;
   }
   clearTimeout(hideT);
   hideT = setTimeout(hide, 9000);
@@ -114,16 +169,16 @@ const PAPERS = [
   ["A3", 297, 420], ["A4", 210, 297], ["A5", 148, 210], ["A6", 105, 148],
   ["F4 / Folio", 215, 330], ["Legal", 215.9, 355.6], ["Letter", 215.9, 279.4],
   ["2R", 63, 89], ["3R", 89, 127], ["4R", 102, 152], ["4D", 102, 136], ["5R", 127, 178],
-  ["6R", 152, 203], ["8R", 203, 254], ["Kartu / KTP", 54, 85.6], ["Kotak 10×10", 100, 100],
+  ["6R", 152, 203], ["8R", 203, 254], [EN ? "Card / ID" : "Kartu / KTP", 54, 85.6], [EN ? "Square 10×10" : "Kotak 10×10", 100, 100],
 ];
-const cm = (v) => (v / 10).toFixed(1).replace(".", ",").replace(/,0$/, "");
+const cm = (v) => (v / 10).toFixed(1).replace(".", EN ? "." : ",").replace(/[.,]0$/, "");
 const near = (a, b, t = 2.6) => Math.abs(a - b) <= t;
 function paperName(w, h) {
   const s = Math.min(w, h),
     l = Math.max(w, h);
   const p = PAPERS.find(([, a, b]) => near(s, a) && near(l, b));
   const dim = `${cm(w)} × ${cm(h)} cm`;
-  return (p ? `${p[0]} (${dim})` : dim) + (w > h ? ", mendatar" : "");
+  return (p ? `${p[0]} (${dim})` : dim) + (w > h ? tx("landscape") : "");
 }
 function parseSize(v) {
   const m = String(v || "").match(/([\d.]+)mm\s+([\d.]+)mm/);
@@ -192,22 +247,21 @@ async function buildPanel(done) {
   el.className = "bn-pp";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
-  el.setAttribute("aria-label", "Cetak");
-  const sizeOpts = sizes.map((s, i) => `<option value="${i}">${esc(paperName(s.w, s.h))}${sizes.length > 1 ? ` (${s.n} hlm)` : ""}</option>`).join("");
+  el.setAttribute("aria-label", tx("print"));
+  const sizeOpts = sizes.map((s, i) => `<option value="${i}">${esc(paperName(s.w, s.h))}${sizes.length > 1 ? tx("pagesShort", { n: s.n }) : ""}</option>`).join("");
   el.innerHTML = `<div class="bx">
-    <h2>Cetak</h2>
-    <p class="sub">${pages} lembar${size ? ` · ${esc(paperName(size.w, size.h))}` : ""}</p>
-    ${printers.length ? "" : '<div class="st bad">Tidak ada printer yang terpasang di Windows.</div>'}
-    <label class="f">Printer<select data-k="printer">${printers.map((p) => `<option value="${esc(p.name)}"${p.name === printer ? " selected" : ""}>${esc(p.label)}${p.isDefault ? " (utama)" : ""}</option>`).join("")}</select></label>
-    ${sizes.length > 1 ? `<label class="f">Ukuran kertas<select data-k="size">${sizeOpts}</select></label><div class="st warn">Halaman di sini punya ${sizes.length} ukuran berbeda. Sekali cetak hanya bisa memakai satu ukuran kertas, jadi halaman dengan ukuran lain diperkecil atau diperbesar supaya muat. Agar pas, cetak per ukuran.</div>` : ""}
-    <div class="st muted" data-k="paper">Memeriksa ukuran kertas printer…</div>
-    <div class="kind"><b>Jenis kertas (HVS atau kertas foto) dan kualitas</b> diatur di pengaturan driver printer, lalu tersimpan untuk cetakan berikutnya.
-      Untuk pas foto dan polaroid pilih <b>Photo Paper / Glossy</b> dan kualitas tinggi.<br>
-      <button type="button" class="lnk" data-a="prefs">Buka pengaturan printer…</button></div>
-    <label class="bn-cp">Jumlah salinan<input type="number" data-k="copies" min="1" max="99" value="1"></label>
+    <h2>${tx("print")}</h2>
+    <p class="sub">${tx("sheets", { n: pages, s: pages === 1 ? "sheet" : "sheets" })}${size ? ` · ${esc(paperName(size.w, size.h))}` : ""}</p>
+    ${printers.length ? "" : `<div class="st bad">${tx("noPrinter")}</div>`}
+    <label class="f">Printer<select data-k="printer">${printers.map((p) => `<option value="${esc(p.name)}"${p.name === printer ? " selected" : ""}>${esc(p.label)}${p.isDefault ? tx("primary") : ""}</option>`).join("")}</select></label>
+    ${sizes.length > 1 ? `<label class="f">${tx("paperSize")}<select data-k="size">${sizeOpts}</select></label><div class="st warn">${tx("multiSize", { n: sizes.length })}</div>` : ""}
+    <div class="st muted" data-k="paper">${tx("checking")}</div>
+    <div class="kind">${tx("kind")}<br>
+      <button type="button" class="lnk" data-a="prefs">${tx("prefs")}</button></div>
+    <label class="bn-cp">${tx("copies")}<input type="number" data-k="copies" min="1" max="99" value="1"></label>
     <div class="st bad" data-k="err" hidden></div>
-    <div class="acts"><button type="button" class="b ghost" data-a="dialog" title="Pakai jendela cetak Windows">Pakai dialog Windows</button><span class="sp"></span>
-      <button type="button" class="b" data-a="cancel">Batal</button><button type="button" class="b pri" data-a="print">Cetak</button></div>
+    <div class="acts"><button type="button" class="b ghost" data-a="dialog" title="${tx("winDlgTitle")}">${tx("winDlg")}</button><span class="sp"></span>
+      <button type="button" class="b" data-a="cancel">${tx("cancel")}</button><button type="button" class="b pri" data-a="print">${tx("print")}</button></div>
   </div>`;
   document.body.append(el);
   const q = (s) => el.querySelector(s);
@@ -220,16 +274,16 @@ async function buildPanel(done) {
     const my = ++seq;
     if (!size) {
       box.className = "st muted";
-      box.textContent = "Halaman ini tidak menentukan ukuran kertas, jadi ukuran mengikuti pengaturan printer.";
+      box.textContent = tx("noSize");
       return;
     }
     if (!printer) {
       box.className = "st muted";
-      box.textContent = "Pilih printer.";
+      box.textContent = tx("pickPrinter");
       return;
     }
     box.className = "st muted";
-    box.textContent = "Memeriksa ukuran kertas printer…";
+    box.textContent = tx("checking");
     let list = [];
     try {
       list = await ipcRenderer.invoke("bn:paperSizes", printer);
@@ -241,13 +295,13 @@ async function buildPanel(done) {
     const nm = paperName(size.w, size.h);
     if (!list.length) {
       box.className = "st muted";
-      box.textContent = `Kertas ${nm} akan diminta ke printer. Daftar ukuran kertas printer ini tidak bisa dibaca, jadi pastikan ukuran itu ada di driver.`;
+      box.textContent = tx("unknownList", { nm });
     } else if (hit) {
       box.className = "st ok";
-      box.innerHTML = `✓ Printer punya ukuran ini (<b>${esc(hit.name)}</b>). Pasang kertas <b>${esc(nm.replace(/, mendatar$/, ""))}</b> di printer${size.w > size.h ? "; halaman dicetak mendatar" : ""}.`;
+      box.innerHTML = tx("hasSize", { hit: esc(hit.name), nm: esc(nm.replace(tx("landscape"), "")), land: size.w > size.h ? tx("landNote") : "" });
     } else {
       box.className = "st warn";
-      box.innerHTML = `⚠ Printer ini <b>tidak punya</b> ukuran ${esc(nm)}. Windows akan memakai kertas bawaan printer, jadi hasil bisa bergeser atau terpotong. Tambahkan ukuran ini di pengaturan printer (ukuran kustom), atau pilih kertas lain di aplikasi.`;
+      box.innerHTML = tx("noSizeWarn", { nm: esc(nm) });
     }
   }
   checkPaper();
@@ -288,7 +342,7 @@ async function buildPanel(done) {
       if (act === "print" && !printer) return;
       const copies = Math.max(1, Math.min(99, +q("[data-k=copies]").value || 1));
       for (const b of el.querySelectorAll("button")) b.disabled = true;
-      a.textContent = "Mengirim…";
+      a.textContent = tx("sending");
       el.style.display = "none"; // panel tidak ikut tercetak, dan dialog Windows tidak tertutup panel
       const r = await ipcRenderer.invoke("bn:print", {
         printer,
@@ -300,10 +354,10 @@ async function buildPanel(done) {
       if (r.ok || r.reason === "cancelled" || act === "dialog") return close(r);
       el.style.display = "";
       for (const b of el.querySelectorAll("button")) b.disabled = false;
-      a.textContent = "Cetak";
+      a.textContent = tx("print");
       const er = q("[data-k=err]");
       er.hidden = false;
-      er.textContent = `Gagal mencetak${r.reason ? ` (${r.reason})` : ""}. Periksa printer menyala dan tersambung, lalu coba lagi.`;
+      er.textContent = tx("printFail", { r: r.reason ? ` (${r.reason})` : "" });
     }
   });
 }

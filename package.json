@@ -10,7 +10,8 @@
     "start": "electron .",
     "icon": "electron build/make-icon.js",
     "dist": "electron-builder --win nsis",
-    "dist:portable": "electron-builder --win portable",
+    "dist:32": "node build/dist32.js",
+    "dist:portable":"electron-builder --win portable",
     "vendor": "node build/vendor.js",
     "postinstall": "node build/vendor.js"
   },

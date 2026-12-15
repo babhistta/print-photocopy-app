@@ -19,6 +19,10 @@ Semua berjalan tanpa internet, termasuk pemisah latar pas foto (model MediaPipe 
 
 Jalankan `Bernice-Cetak-Scan-Setup-1.2.0.exe` (bisa juga dibuat sendiri dengan `npm run dist`, hasilnya ada di folder `dist`). Installer membuat shortcut di Desktop dan Start Menu.
 File installer tidak disimpan di repo ini karena ukurannya di atas batas 100 MB GitHub.
+
+Kalau muncul pesan **"This app can't run on your PC"**, berarti Windows-nya 32-bit (cek di **Settings > System > About > System type**).
+Pakai `Bernice-Cetak-Scan-Setup-1.2.0-32bit.exe` (dibuat dengan `npm run dist:32`). Installer 32-bit memakai Electron 43,
+karena Electron 44 ke atas tidak lagi mendukung Windows 32-bit.
 Windows mungkin menampilkan peringatan "Windows melindungi PC Anda" karena aplikasi belum ditandatangani.
 Klik **Info selengkapnya**, lalu **Tetap jalankan**.
 

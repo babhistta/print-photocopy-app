@@ -26,6 +26,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const APP_NAME = "Bernice Cetak & Scan";
+const MAC = process.platform === "darwin";
 const APP_DIR = path.join(__dirname, "app");
 const FONT_DIR = path.join(APP_DIR, "fonts");
 const BASE = "app://bernice/";
@@ -41,6 +42,11 @@ const TABS = [
   { id: "pdf", titles: ["Edit PDF", "Edit PDF"], url: "tools/pdf.html", key: "CmdOrCtrl+5" },
 ];
 const TAB = Object.fromEntries(TABS.map((t) => [t.id, t]));
+// Tulisan tombol pintas untuk ditampilkan: "Ctrl+1" di Windows, "⌘1" di Mac. Ctrl+Tab tetap Ctrl di keduanya.
+const keyLabel = (k) =>
+  MAC
+    ? k.replace(/CmdOrCtrl\+Shift\+/g, "⇧⌘").replace(/CmdOrCtrl\+/g, "⌘").replace(/Alt\+/g, "⌥")
+    : k.replace(/CmdOrCtrl\+/g, "Ctrl+");
 const title = (id) => TAB[id].titles[settings.lang === "en" ? 1 : 0];
 
 /* ---------- teks menu dan dialog: [Indonesia, Inggris] ---------- */
@@ -64,7 +70,7 @@ const TX = {
   zoomReset: ["Ukuran normal", "Actual size"],
   fullscreen: ["Layar penuh", "Full screen"],
   theme: ["Tema", "Theme"],
-  themeSystem: ["Ikuti Windows", "Follow Windows"],
+  themeSystem: MAC ? ["Ikuti macOS", "Follow macOS"] : ["Ikuti Windows", "Follow Windows"],
   themeLight: ["Terang", "Light"],
   themeDark: ["Gelap", "Dark"],
   language: ["Bahasa", "Language"],
@@ -76,10 +82,14 @@ const TX = {
   help: ["Bantuan", "Help"],
   about: ["Tentang aplikasi", "About"],
   devtools: ["Alat pengembang", "Developer tools"],
+  hide: ["Sembunyikan {a}", "Hide {a}"],
+  hideOthers: ["Sembunyikan lainnya", "Hide others"],
+  showAll: ["Tampilkan semua", "Show all"],
+  quitMac: ["Keluar dari {a}", "Quit {a}"],
   version: ["Versi {v}", "Version {v}"],
   keysTail: [
-    "Ctrl+Tab  Pindah tab\nCtrl+V  Tempel foto (Scan Dokumen)\nCtrl+Shift+O  Buka folder hasil",
-    "Ctrl+Tab  Switch tab\nCtrl+V  Paste photo (Scan Document)\nCtrl+Shift+O  Open output folder",
+    "Ctrl+Tab  Pindah tab\nCmdOrCtrl+V  Tempel foto (Scan Dokumen)\nCmdOrCtrl+Shift+O  Buka folder hasil",
+    "Ctrl+Tab  Switch tab\nCmdOrCtrl+V  Paste photo (Scan Document)\nCmdOrCtrl+Shift+O  Open output folder",
   ],
   closeBtn: ["Tutup", "Close"],
   closeMsg: ["Tutup aplikasi?", "Close the app?"],
@@ -375,11 +385,13 @@ function openFolder() {
 }
 
 /* ---------- cetak ---------- */
-// Daftar ukuran kertas yang dimiliki driver printer (dibaca dari Windows), dalam mm.
+// Daftar ukuran kertas yang dimiliki driver printer (dibaca dari Windows atau dari CUPS di Mac), dalam mm.
 const paperCache = new Map();
 function paperSizes(printer) {
-  if (process.platform !== "win32" || !printer) return Promise.resolve([]);
+  if (!printer) return Promise.resolve([]);
   if (paperCache.has(printer)) return Promise.resolve(paperCache.get(printer));
+  if (MAC) return paperSizesMac(printer);
+  if (process.platform !== "win32") return Promise.resolve([]);
   const ps = [
     "$ErrorActionPreference='Stop';",
     "Add-Type -AssemblyName System.Drawing;",
@@ -404,6 +416,44 @@ function paperSizes(printer) {
         resolve(list);
       },
     );
+  });
+}
+
+// Mac: `lpoptions -l` memberi nama ukuran kertas (PageSize) printer. Ukurannya dibaca dari nama itu:
+// nama PWG ("na_index-4x6_4x6in", "iso_a4_210x297mm"), nama Adobe ("w288h432" dalam poin), atau nama umum (A4, 4x6).
+const PPD_NAMES = {
+  A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148], B5: [182, 257], Letter: [215.9, 279.4],
+  Legal: [215.9, 355.6], Postcard: [100, 148], FanFoldGermanLegal: [215.9, 330.2], Executive: [184.2, 266.7],
+};
+function ppdSize(key) {
+  const k = key.replace(/[._-]?(Fullbleed|Borderless|FB|Transverse|Rotated)$/i, "");
+  let m = k.match(/_(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(mm|in)$/);
+  if (m) return m[3] === "in" ? [m[1] * 25.4, m[2] * 25.4] : [+m[1], +m[2]];
+  if ((m = k.match(/^w(\d+(?:\.\d+)?)h(\d+(?:\.\d+)?)$/))) return [m[1] * 0.3528, m[2] * 0.3528];
+  if ((m = k.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(mm|in)?$/))) {
+    const inch = m[3] === "in" || (!m[3] && +m[1] < 20 && +m[2] < 20);
+    return inch ? [m[1] * 25.4, m[2] * 25.4] : [+m[1], +m[2]];
+  }
+  return PPD_NAMES[k] || null;
+}
+function paperSizesMac(printer) {
+  return new Promise((resolve) => {
+    execFile("/usr/bin/lpoptions", ["-p", printer, "-l"], { timeout: 10000 }, (err, out) => {
+      const line = err ? "" : String(out).split("\n").find((l) => /^PageSize[/:]/.test(l)) || "";
+      const list = line
+        .replace(/^[^:]*:/, "")
+        .trim()
+        .split(/\s+/)
+        .map((k) => k.replace(/^\*/, ""))
+        .filter((k) => k && !/^Custom/i.test(k))
+        .map((name) => {
+          const s = ppdSize(name);
+          return s && { name, w: +(+s[0]).toFixed(1), h: +(+s[1]).toFixed(1) };
+        })
+        .filter(Boolean);
+      if (list.length) paperCache.set(printer, list);
+      resolve(list);
+    });
   });
 }
 
@@ -438,6 +488,8 @@ ipcMain.handle("bn:print", (e, o = {}) => {
 });
 ipcMain.on("bn:printerPrefs", (e, printer) => {
   // Membuka "Printing Preferences" driver: jenis kertas (biasa / foto glossy) dan kualitas dipilih di sini.
+  // Di Mac tidak ada pengaturan seperti itu per printer; jendela Printer & Pemindai yang dibuka.
+  if (MAC) return void shell.openExternal("x-apple.systempreferences:com.apple.Print-Scan-Settings.extension");
   if (process.platform !== "win32" || typeof printer !== "string" || !printer) return;
   spawn("rundll32.exe", ["printui.dll,PrintUIEntry", "/e", "/n", printer], { detached: true, stdio: "ignore" }).unref();
 });
@@ -445,15 +497,41 @@ ipcMain.on("bn:printerPrefs", (e, printer) => {
 /* ---------- menu ---------- */
 function buildMenu() {
   const active = () => views[current] && views[current].webContents;
+  const about = () =>
+    dialog.showMessageBox(win, {
+      title: APP_NAME,
+      message: APP_NAME,
+      detail:
+        `${tx("version", { v: app.getVersion() })}\nBernice Stationery & Photocopy\n\n` +
+        TABS.filter((t) => t.id !== "home").map((t) => `${keyLabel(t.key)}  ${title(t.id)}`).join("\n") +
+        "\n" +
+        keyLabel(tx("keysTail")),
+    });
   const tpl = [
+    // Di Mac menu pertama selalu bernama aplikasi, dan Keluar ada di situ (⌘Q).
+    ...(MAC
+      ? [
+          {
+            label: APP_NAME,
+            submenu: [
+              { label: tx("about"), click: about },
+              { type: "separator" },
+              { label: tx("hide", { a: APP_NAME }), role: "hide" },
+              { label: tx("hideOthers"), role: "hideOthers" },
+              { label: tx("showAll"), role: "unhide" },
+              { type: "separator" },
+              { label: tx("quitMac", { a: APP_NAME }), role: "quit" },
+            ],
+          },
+        ]
+      : []),
     {
       label: tx("file"),
       submenu: [
         { label: tx("openFolder"), accelerator: "CmdOrCtrl+Shift+O", click: openFolder },
         { label: tx("chooseFolder"), click: chooseFolder },
         { label: tx("folderNow", { d: settings.saveDir }), enabled: false },
-        { type: "separator" },
-        { label: tx("quit"), accelerator: "Alt+F4", click: () => win && win.close() },
+        ...(MAC ? [] : [{ type: "separator" }, { label: tx("quit"), accelerator: "Alt+F4", click: () => win && win.close() }]),
       ],
     },
     {
@@ -496,7 +574,7 @@ function buildMenu() {
         { label: tx("zoomOut"), accelerator: "CmdOrCtrl+-", click: () => { const w = active(); w && w.setZoomLevel(w.getZoomLevel() - 0.5); } },
         { label: tx("zoomReset"), accelerator: "CmdOrCtrl+0", click: () => { const w = active(); w && w.setZoomLevel(0); } },
         { type: "separator" },
-        { label: tx("fullscreen"), accelerator: "F11", click: () => win && win.setFullScreen(!win.isFullScreen()) },
+        { label: tx("fullscreen"), accelerator: MAC ? "Ctrl+Cmd+F" : "F11", click: () => win && win.setFullScreen(!win.isFullScreen()) },
         { type: "separator" },
         {
           label: tx("restart"),
@@ -517,19 +595,7 @@ function buildMenu() {
     {
       label: tx("help"),
       submenu: [
-        {
-          label: tx("about"),
-          click: () =>
-            dialog.showMessageBox(win, {
-              title: APP_NAME,
-              message: APP_NAME,
-              detail:
-                `${tx("version", { v: app.getVersion() })}\nBernice Stationery & Photocopy\n\n` +
-                TABS.filter((t) => t.id !== "home").map((t) => `${t.key.replace("CmdOrCtrl", "Ctrl")}  ${title(t.id)}`).join("\n") +
-                "\n" +
-                tx("keysTail"),
-            }),
-        },
+        { label: tx("about"), click: about },
         { label: tx("devtools"), accelerator: "CmdOrCtrl+Shift+I", click: () => active() && active().toggleDevTools() },
       ],
     },
@@ -545,7 +611,7 @@ ipcMain.on("bn:folder", openFolder);
 ipcMain.on("bn:lang", (e) => (e.returnValue = settings.lang || "id"));
 ipcMain.handle("bn:info", (e) => ({
   saveDir: settings.saveDir,
-  tabs: TABS.map(({ id, key }) => ({ id, title: title(id), key: key.replace("CmdOrCtrl", "Ctrl") })),
+  tabs: TABS.map(({ id, key }) => ({ id, title: title(id), key: keyLabel(key) })),
   view: viewIdOf(e.sender) || null,
   active: current,
 }));

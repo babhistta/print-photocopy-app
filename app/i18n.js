@@ -10,6 +10,9 @@
     return 'id';
   })();
   const en = lang === 'en';
+  // Di Mac tombol pintas memakai Command: "Ctrl+V" tampil sebagai "⌘V". Ctrl+Tab tetap.
+  const MAC = /Mac/.test(navigator.platform);
+  const keys = (s) => (MAC && s.includes('Ctrl+') ? s.replace(/Ctrl\+Shift\+(?!Tab)/g, '⇧⌘').replace(/Ctrl\+(?!Tab)/g, '⌘') : s);
 
   const EN = {
     // umum
@@ -262,22 +265,27 @@
     if (/\d,\d/.test(k) && /cm|mm|KB|MB|×/.test(k)) return dec(k);
     return null;
   }
-  function t(s) {
-    if (!en || s == null) return s;
-    s = String(s);
+  function tr(s) {
+    if (!en) return s;
     const k = norm(s);
     if (!k) return s;
     const r = look(k);
     return r == null ? s : s.match(/^\s*/)[0] + r + s.match(/\s*$/)[0];
   }
+  function t(s) {
+    if (s == null) return s;
+    return keys(tr(String(s)));
+  }
 
   window.I18N = { lang, t, locale: en ? 'en-GB' : 'id-ID' };
-  if (!en) return;
+  if (!en && !MAC) return;
 
-  document.documentElement.lang = 'en';
-  const A = window.alert.bind(window), C = window.confirm.bind(window);
-  window.alert = (m) => A(t(m));
-  window.confirm = (m) => C(t(m));
+  if (en) {
+    document.documentElement.lang = 'en';
+    const A = window.alert.bind(window), C = window.confirm.bind(window);
+    window.alert = (m) => A(t(m));
+    window.confirm = (m) => C(t(m));
+  }
 
   /* ---------- menerjemahkan isi halaman ---------- */
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'TITLE', 'NOSCRIPT']);
@@ -296,7 +304,7 @@
     }
   }
   function block(el) {
-    if (!el.firstElementChild) return;
+    if (!en || !el.firstElementChild) return;
     for (const c of el.children) if (!INLINE.has(c.tagName)) return;
     const k = norm(el.innerHTML);
     if (Object.prototype.hasOwnProperty.call(HTML, k)) el.innerHTML = HTML[k];

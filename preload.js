@@ -11,6 +11,8 @@ try {
   LANG = ipcRenderer.sendSync("bn:lang") === "en" ? "en" : "id";
 } catch {}
 const EN = LANG === "en";
+const MAC = process.platform === "darwin";
+const OS = MAC ? "macOS" : "Windows";
 // Teks panel cetak dan pemberitahuan. {x} diganti nilai.
 const TX = {
   saveFail: ["Gagal menyimpan {name}", "Could not save {name}"],
@@ -25,7 +27,7 @@ const TX = {
   print: ["Cetak", "Print"],
   sheets: ["{n} lembar", "{n} {s}"],
   primary: [" (utama)", " (default)"],
-  noPrinter: ["Tidak ada printer yang terpasang di Windows.", "No printers are installed in Windows."],
+  noPrinter: ["Tidak ada printer yang terpasang di {os}.", "No printers are installed in {os}."],
   paperSize: ["Ukuran kertas", "Paper size"],
   pagesShort: [" ({n} hlm)", " ({n} p.)"],
   multiSize: [
@@ -37,10 +39,15 @@ const TX = {
     "<b>Jenis kertas (HVS atau kertas foto) dan kualitas</b> diatur di pengaturan driver printer, lalu tersimpan untuk cetakan berikutnya. Untuk pas foto dan polaroid pilih <b>Photo Paper / Glossy</b> dan kualitas tinggi.",
     "<b>Paper type (plain or photo paper) and quality</b> are set in the printer driver settings, and are kept for the next prints. For ID photos and polaroids choose <b>Photo Paper / Glossy</b> and high quality.",
   ],
+  // Di Mac jenis kertas dan kualitas tidak bisa disimpan di printer; dipilih di dialog cetak macOS.
+  kindMac: [
+    "<b>Jenis kertas (HVS atau kertas foto) dan kualitas</b> dipilih di dialog cetak macOS, bagian <b>Media & Kualitas</b>. Untuk pas foto dan polaroid klik <b>Pakai dialog macOS</b>, lalu pilih <b>Photo Paper / Glossy</b> dan kualitas tinggi.",
+    "<b>Paper type (plain or photo paper) and quality</b> are chosen in the macOS print dialog, under <b>Media & Quality</b>. For ID photos and polaroids click <b>Use macOS dialog</b>, then choose <b>Photo Paper / Glossy</b> and high quality.",
+  ],
   prefs: ["Buka pengaturan printer…", "Open printer settings…"],
   copies: ["Jumlah salinan", "Copies"],
-  winDlgTitle: ["Pakai jendela cetak Windows", "Use the Windows print window"],
-  winDlg: ["Pakai dialog Windows", "Use Windows dialog"],
+  winDlgTitle: ["Pakai jendela cetak {os}", "Use the {os} print window"],
+  winDlg: ["Pakai dialog {os}", "Use {os} dialog"],
   cancel: ["Batal", "Cancel"],
   noSize: ["Halaman ini tidak menentukan ukuran kertas, jadi ukuran mengikuti pengaturan printer.", "This page does not set a paper size, so the size follows the printer settings."],
   pickPrinter: ["Pilih printer.", "Choose a printer."],
@@ -51,13 +58,13 @@ const TX = {
   hasSize: ["✓ Printer punya ukuran ini (<b>{hit}</b>). Pasang kertas <b>{nm}</b> di printer{land}.", "✓ The printer has this size (<b>{hit}</b>). Load <b>{nm}</b> paper in the printer{land}."],
   landNote: ["; halaman dicetak mendatar", "; the page prints in landscape"],
   noSizeWarn: [
-    "⚠ Printer ini <b>tidak punya</b> ukuran {nm}. Windows akan memakai kertas bawaan printer, jadi hasil bisa bergeser atau terpotong. Tambahkan ukuran ini di pengaturan printer (ukuran kustom), atau pilih kertas lain di aplikasi.",
-    "⚠ This printer <b>does not have</b> the {nm} size. Windows will use the printer's default paper, so the result may shift or be cut off. Add this size in the printer settings (custom size), or choose another paper in the app.",
+    "⚠ Printer ini <b>tidak punya</b> ukuran {nm}. {os} akan memakai kertas bawaan printer, jadi hasil bisa bergeser atau terpotong. Tambahkan ukuran ini di pengaturan printer (ukuran kustom), atau pilih kertas lain di aplikasi.",
+    "⚠ This printer <b>does not have</b> the {nm} size. {os} will use the printer's default paper, so the result may shift or be cut off. Add this size in the printer settings (custom size), or choose another paper in the app.",
   ],
   sending: ["Mengirim…", "Sending…"],
   printFail: ["Gagal mencetak{r}. Periksa printer menyala dan tersambung, lalu coba lagi.", "Could not print{r}. Check that the printer is on and connected, then try again."],
 };
-const tx = (k, v = {}) => TX[k][EN ? 1 : 0].replace(/\{(\w+)\}/g, (_, n) => (v[n] ?? ""));
+const tx = (k, v = {}) => TX[k][EN ? 1 : 0].replace(/\{(\w+)\}/g, (_, n) => (n === "os" ? OS : (v[n] ?? "")));
 
 /* ---------- API untuk halaman ---------- */
 contextBridge.exposeInMainWorld("bn", {
@@ -256,8 +263,8 @@ async function buildPanel(done) {
     <label class="f">Printer<select data-k="printer">${printers.map((p) => `<option value="${esc(p.name)}"${p.name === printer ? " selected" : ""}>${esc(p.label)}${p.isDefault ? tx("primary") : ""}</option>`).join("")}</select></label>
     ${sizes.length > 1 ? `<label class="f">${tx("paperSize")}<select data-k="size">${sizeOpts}</select></label><div class="st warn">${tx("multiSize", { n: sizes.length })}</div>` : ""}
     <div class="st muted" data-k="paper">${tx("checking")}</div>
-    <div class="kind">${tx("kind")}<br>
-      <button type="button" class="lnk" data-a="prefs">${tx("prefs")}</button></div>
+    <div class="kind">${MAC ? tx("kindMac") : `${tx("kind")}<br>
+      <button type="button" class="lnk" data-a="prefs">${tx("prefs")}</button>`}</div>
     <label class="bn-cp">${tx("copies")}<input type="number" data-k="copies" min="1" max="99" value="1"></label>
     <div class="st bad" data-k="err" hidden></div>
     <div class="acts"><button type="button" class="b ghost" data-a="dialog" title="${tx("winDlgTitle")}">${tx("winDlg")}</button><span class="sp"></span>

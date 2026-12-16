@@ -1,6 +1,6 @@
 # Bernice Cetak & Scan
 
-Aplikasi Windows untuk toko Bernice Stationery & Photocopy. Saat dibuka, aplikasi menampilkan **Beranda** untuk memilih layanan.
+Aplikasi Windows dan Mac untuk toko Bernice Stationery & Photocopy. Saat dibuka, aplikasi menampilkan **Beranda** untuk memilih layanan.
 Setiap layanan punya tab sendiri di bagian atas:
 
 | Tab | Isi |
@@ -25,6 +25,17 @@ Pakai `Bernice-Cetak-Scan-Setup-1.2.0-32bit.exe` (dibuat dengan `npm run dist:32
 karena Electron 44 ke atas tidak lagi mendukung Windows 32-bit.
 Windows mungkin menampilkan peringatan "Windows melindungi PC Anda" karena aplikasi belum ditandatangani.
 Klik **Info selengkapnya**, lalu **Tetap jalankan**.
+
+### Mac
+
+Unduh `Bernice-Cetak-Scan-1.2.0-mac-arm64.dmg` untuk Mac Apple Silicon (M1, M2, M3, dan seterusnya), atau
+`Bernice-Cetak-Scan-1.2.0-mac-x64.dmg` untuk Mac Intel (cek di menu Apple > **Tentang Mac Ini**). Buka file DMG, lalu seret aplikasi ke folder **Applications**.
+
+Aplikasi belum ditandatangani Apple, jadi saat pertama dibuka macOS menolaknya. Buka **Pengaturan Sistem > Privasi & Keamanan**,
+gulir ke bawah, klik **Tetap Buka** di samping nama aplikasi, lalu buka aplikasinya lagi. Ini cukup sekali.
+
+Bedanya dengan Windows: tombol pintas memakai ⌘ (misalnya ⌘1 … ⌘5, ⌘V, ⇧⌘O), dan **jenis kertas serta kualitas cetak** dipilih di dialog cetak
+macOS (klik **Pakai dialog macOS**, bagian **Media & Kualitas**), karena macOS tidak menyimpan pengaturan itu di printer.
 
 ## Cara pakai
 
@@ -66,6 +77,8 @@ npm run dist
 `npm install` juga menyalin pustaka pdf.js, pdf-lib dan MediaPipe ke `app/vendor`, lalu mengunduh model pemisah latar sekali
 (butuh internet saat build saja). Hasilnya ada di folder `dist`. Kalau build gagal dengan pesan `could not open file ... .nsh`, pindahkan
 folder proyek ke alamat yang lebih pendek (misalnya `C:\bernice-app`), karena NSIS tidak bisa membaca path yang terlalu panjang.
+
+Installer Mac dibuat di Mac dengan `npm run dist:mac`. Hasilnya dua file DMG (Apple Silicon dan Intel) di folder `dist`.
 
 Untuk mencoba tanpa membuat installer: `npm start`.
 

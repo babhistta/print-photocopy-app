@@ -11,6 +11,7 @@
     "icon": "electron build/make-icon.js",
     "dist": "electron-builder --win nsis",
     "dist:32": "node build/dist32.js",
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64",
     "dist:portable":"electron-builder --win portable",
     "vendor": "node build/vendor.js",
     "postinstall": "node build/vendor.js"
@@ -20,6 +21,7 @@
     "productName": "Bernice Cetak & Scan",
     "electronLanguages": [
       "id",
+      "en",
       "en-US"
     ],
     "compression": "maximum",
@@ -37,6 +39,18 @@
       "target": [
         "nsis"
       ]
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        "dmg"
+      ]
+    },
+    "dmg": {
+      "artifactName": "Bernice-Cetak-Scan-${version}-mac-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,

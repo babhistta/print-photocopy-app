@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light dark;
+  --g: light-dark(#0f423d, #e4efed);
+  --ac: light-dark(#0f423d, #f4b517);
+  --y: #f4b517;
+  --ln: light-dark(#dfe7e5, #2a4a46);
+  --mu: light-dark(#5d7572, #9bb4b0);
+  --pn: light-dark(#fff, #112c29);
+  --hv: light-dark(#f3f7f6, #183834);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pn);
+}
+body {
+  font:
+    14px/1.2 "Schibsted Grotesk",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  color: var(--g);
+  user-select: none;
+}
+#root {
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid light-dark(#d6dedc, #2a4a46);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px 0 16px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.logo {
+  height: 32px;
+  width: auto;
+  display: block;
+}
+.brand:focus-visible,
+nav button:focus-visible,
+.r button:focus-visible {
+  outline: 2px solid var(--y);
+  outline-offset: -2px;
+}
+
+/* tab layanan */
+nav {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+nav button {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 15px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--mu);
+  position: relative;
+  white-space: nowrap;
+}
+nav button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+nav button:hover {
+  color: var(--g);
+  background: var(--hv);
+}
+nav button[aria-current="page"] {
+  color: var(--g);
+}
+nav button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ac);
+}
+/* titik kuning: layanan ini sudah dibuka dan masih menyimpan pekerjaan */
+nav button .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--y);
+  display: none;
+}
+nav button.open:not([aria-current="page"]) .dot {
+  display: block;
+}
+
+/* tombol kanan */
+.r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+}
+.r button {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--g);
+}
+.r button:hover {
+  border-color: var(--g);
+}
+.r svg {
+  width: 16px;
+  height: 16px;
+}

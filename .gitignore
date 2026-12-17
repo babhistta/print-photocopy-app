@@ -1,5 +1,8 @@
 node_modules/
 dist/
 installer/
-app/vendor/
+# Hasil build halaman (npm run build), dibuat dari folder src
+app/
+# Pustaka pdf.js dan MediaPipe, disalin otomatis oleh build/vendor.js
+src/public/vendor/
 *.log

@@ -1,0 +1,814 @@
+/* Pas Foto, Polaroid, Cetak Foto */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef3f2, #0a1c1a);
+  --pn: light-dark(#fff, #112c29);
+  --ink: light-dark(#0f423d, #e4efed);
+  --mut: light-dark(#5b7471, #9bb4b0);
+  --ln: light-dark(#d3dfdd, #24433f);
+  --well: light-dark(#0f423d, #061513);
+  --soft: light-dark(#e3eceb, #183834);
+  --ac: light-dark(#0f423d, #f4b517);
+  --grn: #0f423d;
+  --ylw: #f4b517;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 "Schibsted Grotesk",
+    system-ui,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  overflow-x: clip;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 1px solid var(--ln);
+  background: var(--pn);
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+}
+button:hover {
+  border-color: var(--ink);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+select,
+input[type="number"],
+input[type="text"] {
+  background: var(--pn);
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- bagian atas ---------- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-shadow: 0 2px 10px rgba(15, 66, 61, 0.08);
+  background: var(--pn);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  border-bottom: 1px solid light-dark(#d6dedc, #2a4a46);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.logo {
+  height: 46px;
+  width: auto;
+  display: block;
+  color: var(--grn);
+}
+.brand div {
+  border-inline-start: 1px solid var(--ln);
+  padding-inline-start: 16px;
+}
+.top h1 {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 26px);
+  line-height: 1.05;
+  font-weight: 700;
+}
+.top small {
+  display: block;
+  color: var(--mut);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fn {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--pn);
+  min-height: 40px;
+}
+.fn:focus-within {
+  border-color: var(--ink);
+  outline: 2px solid var(--ylw);
+  outline-offset: 1px;
+}
+.fn input {
+  border: 0;
+  min-height: 38px;
+  width: 300px;
+  background: transparent;
+  color: var(--ink);
+  outline: 0;
+  padding: 0 10px;
+}
+.fn input::placeholder {
+  color: var(--mut);
+}
+.acts .pri {
+  background: var(--ylw);
+  border-color: var(--ylw);
+  color: var(--grn);
+  font-weight: 700;
+  padding: 0 26px;
+}
+
+/* ---------- tata letak ---------- */
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
+  max-width: 1500px;
+  margin: auto;
+  padding: 18px;
+}
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+}
+aside {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+aside section {
+  background: var(--pn);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 14px;
+}
+aside h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---------- 1. Foto ---------- */
+.drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--soft);
+  border: 2px dashed var(--ln);
+  border-radius: 10px;
+  min-height: 60px;
+  padding: 10px;
+  cursor: pointer;
+  color: var(--mut);
+  margin-bottom: 10px;
+}
+.drop.on,
+.drop:hover {
+  border-color: var(--ylw);
+  color: var(--ink);
+}
+.drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.phs {
+  display: grid;
+  gap: 8px;
+  max-height: 330px;
+  overflow: auto;
+  padding: 2px;
+}
+.ph {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+}
+.ph.on {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 1px var(--ac);
+  background: var(--soft);
+}
+.thb {
+  padding: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  border: 0;
+}
+.thb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.thb b {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  background: var(--grn);
+  color: #fff;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 0 6px;
+  line-height: 20px;
+}
+.pc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--mut);
+}
+.pc select {
+  flex: 1 1 120px;
+  min-height: 36px;
+}
+.pc input[type="text"] {
+  flex: 1 1 130px;
+  min-height: 36px;
+}
+.pc .sm {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.x {
+  width: 36px;
+  padding: 0;
+  min-height: 36px;
+  font-size: 18px;
+}
+.qty {
+  display: flex;
+  align-items: center;
+}
+.qty button {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 8px 0 0 8px;
+}
+.qty button + input + button {
+  border-radius: 0 8px 8px 0;
+}
+.qty input {
+  width: 52px;
+  min-height: 36px;
+  text-align: center;
+  border-radius: 0;
+  border-inline: 0;
+  padding: 0 4px;
+}
+.empty {
+  color: var(--mut);
+  font-size: 14px;
+  margin: 4px 0;
+}
+
+/* ---------- 2. Atur foto ---------- */
+.crop {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  border-radius: 6px;
+  background: #ddd;
+  cursor: grab;
+  touch-action: none;
+}
+.crop.lock {
+  cursor: default;
+}
+.crop:active {
+  cursor: grabbing;
+}
+.crop .iw,
+.pg .iw {
+  position: absolute;
+}
+.crop img,
+.pg img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.crop .gd {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 14%;
+  height: 52%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.note {
+  font-size: 13px;
+  color: var(--mut);
+  margin: 8px 0 0;
+  text-align: center;
+}
+.sl {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.sl input {
+  width: 100%;
+  accent-color: var(--ac);
+}
+.sl output {
+  text-align: end;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.ck {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.ck input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ac);
+  flex: none;
+}
+.line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.bgx {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ln);
+}
+.bgh {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.bgh span {
+  font-size: 13px;
+  color: var(--mut);
+  text-align: end;
+}
+.bgsw button.asli {
+  width: auto;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-width: 1px;
+}
+.sw button:disabled,
+.sw input:disabled {
+  opacity: 0.45;
+}
+.bgn {
+  text-align: start;
+  margin-top: 6px;
+}
+.bgx .test {
+  margin-top: 6px;
+}
+
+/* ---------- 3. Pesanan ---------- */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ln);
+}
+.row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.row select {
+  width: 100%;
+}
+.cus {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--mut);
+}
+.cus input {
+  width: 80px;
+}
+.rb {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.rb button {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 0 12px;
+}
+.add {
+  width: 100%;
+  margin-top: 10px;
+  border-style: dashed;
+  color: var(--ink);
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.chips button {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 0 12px;
+}
+.seg {
+  display: flex;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 0 0 10px;
+}
+.seg button {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  padding: 0 8px;
+  border-inline-start: 1px solid var(--ln);
+}
+.seg button:first-child {
+  border-inline-start: 0;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--grn);
+  color: #fff;
+  font-weight: 600;
+}
+.fl {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--mut);
+  margin-bottom: 10px;
+}
+.fl select,
+.fl input {
+  width: 100%;
+  color: var(--ink);
+}
+.sw {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.sw button {
+  width: 40px;
+  padding: 0;
+  border: 2px solid var(--ln);
+  border-radius: 50%;
+}
+.sw button[aria-pressed="true"] {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 2px var(--ac);
+}
+.sw input[type="color"] {
+  width: 44px;
+  height: 40px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--pn);
+  padding: 2px;
+}
+.muted {
+  font-size: 13px;
+  color: var(--mut);
+  margin: 0 0 10px;
+}
+
+/* ---------- Kertas ---------- */
+.grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.fl .hint {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.mini {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.mini button {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+.mini button[aria-pressed="true"] {
+  background: var(--grn);
+  color: #fff;
+  border-color: var(--grn);
+}
+.test {
+  width: 100%;
+  margin-top: 8px;
+  background: var(--soft);
+  font-weight: 600;
+}
+
+/* ---------- pratinjau lembar ---------- */
+main {
+  background: var(--well);
+  color: #fff;
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: baseline;
+}
+.sum b {
+  font-size: clamp(24px, 3vw, 36px);
+  line-height: 1.05;
+}
+.sum span {
+  color: #b7cdc9;
+  font-size: 15px;
+}
+.sum .err {
+  color: #ffb4a8;
+  font-size: 18px;
+}
+.sum button {
+  background: var(--ylw);
+  color: var(--grn);
+  border-color: var(--ylw);
+  font-weight: 700;
+}
+#sheets {
+  display: grid;
+  gap: 16px;
+  justify-content: center;
+  align-content: center;
+  justify-items: center;
+}
+.pgw {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.pg {
+  position: relative;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  zoom: var(--z);
+}
+.lv,
+.lh {
+  position: absolute;
+  z-index: 0;
+}
+.lv {
+  top: 0;
+  bottom: 0;
+  border-left: 0.2mm solid #8a8a8a;
+  margin-left: -0.1mm;
+}
+.lh {
+  left: 0;
+  right: 0;
+  border-top: 0.2mm solid #8a8a8a;
+  margin-top: -0.1mm;
+}
+.cell {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+  z-index: 1;
+}
+.ol .cell {
+  outline: 0.1mm solid #8a8a8a;
+}
+.win {
+  position: absolute;
+  overflow: hidden;
+  background: #ddd;
+}
+.cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Caveat, "Segoe Print", cursive;
+  font-weight: 500;
+  line-height: 1;
+  padding: 0 3mm;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pl {
+  margin: 0;
+  font-size: 13px;
+  color: #b7cdc9;
+}
+
+/* ---------- petunjuk ---------- */
+.tips {
+  background: var(--pn);
+  margin: 0;
+  color: var(--ink);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 4px 16px;
+}
+.tips summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.tips ol {
+  margin: 0 0 14px;
+  padding-inline-start: 20px;
+  font-size: 15px;
+  max-width: 72ch;
+}
+.tips li {
+  margin: 6px 0;
+}
+
+/* Di layar lebar: kepala di atas, panel kiri bisa digulir, pratinjau mengisi sisa layar */
+@media (min-width: 901px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  #root {
+    display: flex;
+    flex-direction: column;
+  }
+  .app {
+    flex: 1;
+    min-height: 0;
+  }
+  .app > aside {
+    overflow: auto;
+    padding: 2px 6px 18px 2px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #sheets {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+/* bingkai kuning saat foto ditarik ke jendela */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  background: rgba(244, 181, 23, 0.16);
+  border: 4px dashed var(--ylw);
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* ---------- cetak: hanya lembar kertas ---------- */
+@media print {
+  html,
+  body,
+  #root {
+    display: block;
+    height: auto;
+    background: #fff;
+  }
+  .top,
+  aside,
+  .sum,
+  .tips,
+  .pl,
+  .dropzone {
+    display: none !important;
+  }
+  .app,
+  main,
+  #sheets {
+    display: block;
+    padding: 0;
+    margin: 0;
+    background: none;
+    border-radius: 0;
+    position: static;
+    max-height: none;
+    height: auto;
+    overflow: visible;
+  }
+  .pgw {
+    display: block;
+    margin: 0;
+    break-after: page;
+  }
+  .pgw:last-child {
+    break-after: auto;
+  }
+  .pg {
+    zoom: 1 !important;
+    box-shadow: none !important;
+    height: calc(var(--h) - 0.5mm) !important;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

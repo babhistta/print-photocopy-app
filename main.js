@@ -10,7 +10,6 @@ const {
   ipcMain,
   screen,
   protocol,
-  net,
   nativeTheme,
 } = require("electron");
 const path = require("path");
@@ -27,18 +26,18 @@ protocol.registerSchemesAsPrivileged([
 
 const APP_NAME = "Bernice Cetak & Scan";
 const MAC = process.platform === "darwin";
+// Halaman aplikasi hasil build React (npm run build: src/ -> app/)
 const APP_DIR = path.join(__dirname, "app");
-const FONT_DIR = path.join(APP_DIR, "fonts");
 const BASE = "app://bernice/";
 const BAR_H = 56;
 
 // Urutan tab di bagian atas jendela. Judul: [Indonesia, Inggris].
 const TABS = [
   { id: "home", titles: ["Beranda", "Home"], url: "home.html", key: "Alt+Home" },
-  { id: "pas", titles: ["Pas Foto", "ID Photo"], url: "tools/cetak-foto.html?mode=pas", key: "CmdOrCtrl+1" },
-  { id: "pol", titles: ["Polaroid", "Polaroid"], url: "tools/cetak-foto.html?mode=pol", key: "CmdOrCtrl+2" },
-  { id: "foto", titles: ["Cetak Foto", "Photo Print"], url: "tools/cetak-foto.html?mode=foto", key: "CmdOrCtrl+3" },
-  { id: "scan", titles: ["Scan Dokumen", "Scan Document"], url: "tools/scan-dokumen.html", key: "CmdOrCtrl+4" },
+  { id: "pas", titles: ["Pas Foto", "ID Photo"], url: "tools/pas.html", key: "CmdOrCtrl+1" },
+  { id: "pol", titles: ["Polaroid", "Polaroid"], url: "tools/pol.html", key: "CmdOrCtrl+2" },
+  { id: "foto", titles: ["Cetak Foto", "Photo Print"], url: "tools/foto.html", key: "CmdOrCtrl+3" },
+  { id: "scan", titles: ["Scan Dokumen", "Scan Document"], url: "tools/scan.html", key: "CmdOrCtrl+4" },
   { id: "pdf", titles: ["Edit PDF", "Edit PDF"], url: "tools/pdf.html", key: "CmdOrCtrl+5" },
 ];
 const TAB = Object.fromEntries(TABS.map((t) => [t.id, t]));
@@ -118,6 +117,7 @@ const MIME = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
+  ".woff": "font/woff",
   ".ttf": "font/ttf",
   ".pfb": "application/octet-stream",
   ".bcmap": "application/octet-stream",
@@ -640,24 +640,6 @@ app.whenReady().then(() => {
     } catch {
       return new Response("", { status: 404 });
     }
-  });
-
-  // Font Google diambil dari salinan lokal, jadi aplikasi jalan tanpa internet.
-  const TYPES = { ".css": "text/css", ".woff2": "font/woff2" };
-  protocol.handle("https", (req) => {
-    const u = new URL(req.url);
-    if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") {
-      const file = u.pathname.startsWith("/css") ? "fonts.css" : path.basename(u.pathname);
-      try {
-        const body = fs.readFileSync(path.join(FONT_DIR, file));
-        return new Response(body, {
-          headers: { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "access-control-allow-origin": "*" },
-        });
-      } catch {
-        return new Response("", { status: 404 });
-      }
-    }
-    return net.fetch(req, { bypassCustomProtocolHandlers: true });
   });
 
   setupDownloads();

@@ -1,0 +1,179 @@
+/* Gaya dasar Scan Dokumen dan Edit PDF: warna, tombol, kepala halaman, lapisan "Memproses" dan cetak. */
+:root {
+  color-scheme: light dark;
+  --ac: light-dark(#0f423d, #f4b517);
+  --on: light-dark(#fff, #0f423d);
+  --ac2: light-dark(#e5efed, #183834);
+  --yl: #f4b517;
+  --bd: light-dark(#d6dedc, #2a4a46);
+  --tx: light-dark(#14211f, #e4efed);
+  --mu: light-dark(#5f6f6c, #9bb4b0);
+  --bg: light-dark(#eef2f1, #0a1c1a);
+  --pn: light-dark(#fff, #112c29);
+  --hv: light-dark(#f8fafc, #183834);
+  --er: light-dark(#b42318, #ff8a7a);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font:
+    14px/1.4 "Segoe UI",
+    system-ui,
+    -apple-system,
+    Arial,
+    sans-serif;
+  color: var(--tx);
+  background: var(--bg);
+}
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--pn);
+  border-bottom: 1px solid light-dark(#d6dedc, #2a4a46);
+  flex-wrap: wrap;
+}
+header h1 {
+  font-size: 16px;
+  margin: 0 10px 0 0;
+  white-space: nowrap;
+  color: var(--ac);
+}
+.sp {
+  flex: 1;
+}
+
+button {
+  font: inherit;
+  line-height: 1.3;
+  border: 1px solid var(--bd);
+  background: var(--pn);
+  border-radius: 7px;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--tx);
+  white-space: nowrap;
+}
+button:hover:not(:disabled) {
+  border-color: #a9b3c0;
+  background: var(--hv);
+}
+button.pri {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--on);
+}
+button.pri:hover:not(:disabled) {
+  background: light-dark(#0a2f2b, #ffc93d);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--yl);
+  outline-offset: 2px;
+}
+input,
+select {
+  font: inherit;
+  color: var(--tx);
+}
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ac);
+}
+
+/* deretan tombol pilihan (komponen Segmented) */
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.seg button {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ac2);
+  border-color: var(--ac);
+  color: var(--ac);
+  font-weight: 600;
+}
+
+.note {
+  font-size: 12.5px;
+  color: var(--mu);
+  line-height: 1.45;
+}
+
+/* "Memproses..." */
+.busy {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 25, 32, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+.busy div {
+  background: var(--pn);
+  border-top: 4px solid var(--yl);
+  padding: 14px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  min-width: 240px;
+  text-align: center;
+}
+/* bingkai kuning saat file ditarik ke jendela */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  background: rgba(244, 181, 23, 0.16);
+  border: 4px dashed var(--yl);
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* halaman cetak (lihat shared/components/PrintPages.jsx) */
+#print {
+  display: none;
+}
+@media print {
+  html,
+  body,
+  #root {
+    display: block;
+    height: auto;
+    background: #fff;
+  }
+  #root > :not(#print) {
+    display: none !important;
+  }
+  #print {
+    display: block;
+  }
+  #print img {
+    display: block;
+    break-after: page;
+  }
+  #print img:last-child {
+    break-after: auto;
+  }
+}
